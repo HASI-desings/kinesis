@@ -255,7 +255,7 @@ export class Layer {
     this.type = type;
     this.props = props;
     this.offset = offset;
-    this.name = props.name ?? `${type}${id}`;
+    this.name = props.name ?? (type === 'text' && typeof props.text === 'string' && props.text.trim() ? props.text.trim().slice(0, 24) : `${type}${id}`);
     this.site = captureSite();
   }
 

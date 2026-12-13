@@ -1,7 +1,7 @@
-import { comp, key, rect, ellipse, polygon, star, path, group, gradient, rectPath, starPath, toSvgPath, ellipsePath } from 'kinesis';
+import { comp, key, rect, ellipse, polygon, star, path, group, gradient, rectPath, starPath, toSvgPath, ellipsePath, type EaseLike } from 'kinesis';
 
 export default comp({ width: 1920, height: 1080, fps: 30, duration: '3s', background: '#101014' }, (c) => {
-  const T = (a: number, b: number, e = 'expoOut') => key([[0, a], ['2s', b, e]]);
+  const T = (a: number, b: number, e: EaseLike = 'expoOut') => key([[0, a], ['2s', b, e]]);
   // trim paths: draw-on stroke with offset spin
   c.shape({ position: [260, 260], shapes: [ellipse({ size: [260, 260], fill: null, stroke: '#f5d07a', strokeWidth: 14, lineCap: 'round', trim: { start: 0, end: T(0, 0.8), offset: key([[0, 0], ['3s', 0.5, 'linear']]) } })] });
   // morph: rect -> star -> circle (different point counts)

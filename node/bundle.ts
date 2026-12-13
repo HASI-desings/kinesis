@@ -36,24 +36,25 @@ export async function loadSceneNode(file: string): Promise<{ comp: Comp; file: s
   const abs = resolve(file);
   if (!existsSync(abs)) throw new KinesisError('E_NOFILE', `Scene file not found: ${abs}`, { hint: 'Pass the path to a .ts scene file, e.g. examples/01-logo-reveal.ts' });
   process.setSourceMapsEnabled?.(true);
+  // stable output path per scene so inline source maps resolve back to the real file:line
+  const dir = join(CACHE, 'node');
+  mkdirSync(dir, { recursive: true });
+  const out = join(dir, `${createHash('sha1').update(abs).digest('hex').slice(0, 16)}.mjs`);
   let code: string;
   try {
     const r = await build({
-      entryPoints: [abs], bundle: true, platform: 'node', format: 'esm', write: false, sourcemap: 'inline',
+      entryPoints: [abs], bundle: true, platform: 'node', format: 'esm', write: false, sourcemap: 'inline', outfile: out,
       alias, logLevel: 'silent', target: 'node20', packages: 'bundle',
     });
     code = r.outputFiles[0].text;
   } catch (e) {
     toKinesisError(e, abs);
   }
+  writeFileSync(out, code!);
   const hash = createHash('sha1').update(code!).digest('hex').slice(0, 16);
-  const dir = join(CACHE, 'node');
-  mkdirSync(dir, { recursive: true });
-  const out = join(dir, `${hash}.mjs`);
-  if (!existsSync(out)) writeFileSync(out, code!);
   let mod: any;
   try {
-    mod = await import(pathToFileURL(out).href);
+    mod = await import(pathToFileURL(out).href + `?v=${hash}`);
   } catch (e: any) {
     throw remapError(e, abs);
   }

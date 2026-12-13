@@ -179,7 +179,7 @@ export function boot(sceneModule: any) {
       const px = compositor.g.readPixels(out);
       compositor.g.release(out);
       // a Blob body is ~10x faster than a typed-array body through Chromium's network service
-      const r = await fetch(url, { method: 'POST', body: new Blob([px]), headers: { 'content-type': 'application/octet-stream' } });
+      const r = await fetch(url, { method: 'POST', body: new Blob([px as Uint8Array<ArrayBuffer>]), headers: { 'content-type': 'application/octet-stream' } });
       if (!r.ok) throw new Error(`frame upload failed: ${r.status}`);
       return px.length;
     },

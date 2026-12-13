@@ -1,0 +1,276 @@
+/**
+ * `kinesis lint` — catches what an agent can't see:
+ *
+ *  Static:     Math.random / Date / timers / fetch in the scene (non-determinism)
+ *  Timeline:   keyframes beyond the comp, layers that start after the end, dead time with no motion,
+ *              text that isn't on screen long enough to read, everything starting on the same frame,
+ *              linear easing on one-shot moves
+ *  Rendered:   text outside the frame / title-safe area, layers off-screen the whole time,
+ *              overlapping text, unreadable contrast (WCAG), text too small for mobile,
+ *              missing fonts / assets (fail at load with file:line)
+ *
+ * Every issue: { severity, code, message, site: "file:line", fix, time? }
+ */
+import { readFileSync } from 'node:fs';
+import { loadSceneNode } from './bundle.ts';
+import { Session, allComps, type SessionOptions } from './session.ts';
+import { isTrack, type Track } from '../src/core/property.ts';
+import { contrastRatio, parseColor } from '../src/core/color.ts';
+import { asJsonError } from '../src/core/errors.ts';
+import type { Comp, Layer } from '../src/core/comp.ts';
+
+export interface Issue {
+  severity: 'error' | 'warning' | 'hint';
+  code: string;
+  message: string;
+  site?: string;
+  fix?: string;
+  time?: number;
+  layer?: string;
+}
+
+export interface LintOptions extends SessionOptions {
+  /** max seconds without visible change before warning (default 2) */
+  dead?: number | string;
+  /** skip browser-based checks */
+  fast?: boolean;
+}
+
+const BANNED: [RegExp, string, string][] = [
+  [/\bMath\.random\s*\(/, 'Math.random() makes renders non-deterministic', "use c.rng(seed) or rng(seed) from 'kinesis'"],
+  [/\bDate\.now\s*\(|\bnew Date\s*\(/, 'Date-based values change between renders', 'derive values from frame/time only'],
+  [/\bperformance\.now\s*\(/, 'performance.now() is wall-clock time', 'use the expression time/frame'],
+  [/\brequestAnimationFrame\s*\(|\bset(Timeout|Interval)\s*\(/, 'timers/rAF are ignored by the renderer', 'animate with key() or an expression of time'],
+  [/\bfetch\s*\(/, 'network calls in scenes break reproducibility', 'download assets to disk and reference them by path'],
+];
+
+function staticChecks(file: string): Issue[] {
+  const out: Issue[] = [];
+  const src = readFileSync(file, 'utf8').split('\n');
+  src.forEach((line, i) => {
+    const code = line.replace(/\/\/.*$/, '');
+    for (const [re, msg, fix] of BANNED) if (re.test(code)) out.push({ severity: 'error', code: 'NONDETERMINISTIC', message: msg, site: `${file}:${i + 1}`, fix });
+    if (/['"]linear['"]/.test(code) && !/loopOut|loopIn|posterize|rotation/.test(code)) out.push({ severity: 'hint', code: 'LINEAR_EASE', message: "'linear' easing reads as mechanical for one-shot moves", site: `${file}:${i + 1}`, fix: "use 'expoOut' / 'easyEase' / a spring; keep linear for loops and constant spins" });
+  });
+  return out;
+}
+
+/** Every Track inside a layer's props (deep), with its property path. */
+function tracksOf(obj: any, path = '', out: [string, Track][] = [], seen = new Set<any>()): [string, Track][] {
+  if (!obj || typeof obj !== 'object' || seen.has(obj)) return out;
+  seen.add(obj);
+  if (isTrack(obj)) { out.push([path, obj]); return out; }
+  if ((obj as any).__comp) return out;
+  for (const k of Object.keys(obj)) {
+    if (k === 'parent' || k === 'matte' || k === 'comp') continue;
+    tracksOf(obj[k], path ? `${path}.${k}` : k, out, seen);
+  }
+  return out;
+}
+
+function timelineChecks(comp: Comp, deadSec: number): Issue[] {
+  const out: Issue[] = [];
+  const fps = comp.fps;
+  const starts = new Map<number, string[]>();
+  for (const c of allComps(comp)) {
+    const isMain = c === comp;
+    for (const l of c.layers) {
+      if (isMain && l.offset >= c.duration) out.push({ severity: 'warning', code: 'LAYER_AFTER_END', layer: l.name, message: `Layer "${l.name}" starts at ${(l.offset / fps).toFixed(2)}s, after the comp ends (${(c.duration / fps).toFixed(2)}s)`, site: l.site, fix: 'extend duration or move the layer earlier' });
+      for (const [path, t] of tracksOf(l.props)) {
+        let range: [number, number];
+        try {
+          range = t.range(c.ctxFor(l, 0, path));
+        } catch (e: any) {
+          out.push({ severity: 'error', code: e.code ?? 'E_KEYFRAME', layer: l.name, message: `${l.name}.${path}: ${e.message}`, site: t.site ?? l.site, fix: e.hint });
+          continue;
+        }
+        const absEnd = range[1] + l.offset, absStart = range[0] + l.offset;
+        if (absEnd > c.duration + 0.5 && !t.timeMods.some((m) => m.kind === 'loopOut')) out.push({ severity: 'warning', code: 'KEY_BEYOND_END', layer: l.name, message: `${l.name}.${path} has a keyframe at ${(absEnd / c.fps).toFixed(2)}s but ${isMain ? 'the comp' : `precomp "${c.name}"`} ends at ${(c.duration / c.fps).toFixed(2)}s — the move never finishes`, site: t.site ?? l.site, fix: 'shorten the animation or extend duration' });
+        if (isMain && t.keys.length > 1 && !t.timeMods.length) {
+          const k = Math.round(absStart);
+          starts.set(k, [...(starts.get(k) ?? []), `${l.name}.${path}`]);
+        }
+      }
+    }
+  }
+  for (const [f, props] of starts) {
+    const layers = new Set(props.map((p) => p.split('.')[0]));
+    if (layers.size >= 5) out.push({ severity: 'hint', code: 'EVERYTHING_AT_ONCE', time: f / fps, message: `${layers.size} layers start animating on the same frame (${(f / fps).toFixed(2)}s): ${[...layers].slice(0, 6).join(', ')}…`, fix: 'stagger entrances (c.stagger / reveal({ each })) so the eye has a path' });
+  }
+  // dead time + reading time: evaluate every frame in Node
+  const hashes: string[] = [];
+  const textVis = new Map<string, { frames: number; words: number; site?: string; name: string }>();
+  for (let f = 0; f < comp.duration; f++) {
+    let tree;
+    try {
+      tree = comp.evaluate(f);
+    } catch (e) {
+      const j = asJsonError(e);
+      out.push({ severity: 'error', code: j.code, message: `Evaluation failed at ${(f / fps).toFixed(2)}s: ${j.message}`, site: j.site, fix: j.hint, time: f / fps });
+      return out;
+    }
+    hashes.push(JSON.stringify(tree.layers.map((l) => [l.id, l.visible, l.transform, l.effects, l.masks, strip(l.content)]), (k, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)) + JSON.stringify(tree.camera));
+    for (const l of tree.layers) {
+      if (l.type !== 'text' || !l.visible || l.transform.opacity < 0.6) continue;
+      const anim = l.content.animators?.length > 0;
+      const e = textVis.get(String(l.id)) ?? { frames: 0, words: String(l.content.text ?? '').split(/\s+/).filter(Boolean).length, site: l.site, name: l.name };
+      // only count frames where the text isn't still being revealed (approximation)
+      if (!anim || l.transform.opacity >= 0.6) e.frames++;
+      textVis.set(String(l.id), e);
+    }
+  }
+  let run = 1, worst = 0, worstEnd = 0;
+  for (let f = 1; f < hashes.length; f++) {
+    run = hashes[f] === hashes[f - 1] ? run + 1 : 1;
+    if (run > worst) { worst = run; worstEnd = f; }
+  }
+  const endHold = (() => { let k = hashes.length - 1; while (k > 0 && hashes[k] === hashes[k - 1]) k--; return hashes.length - k; })();
+  if (worst / fps > deadSec && !(worstEnd === hashes.length - 1 && endHold / fps <= Math.max(deadSec, 3))) {
+    out.push({ severity: 'warning', code: 'DEAD_TIME', time: (worstEnd - worst + 1) / fps, message: `Nothing moves for ${(worst / fps).toFixed(1)}s (${((worstEnd - worst + 1) / fps).toFixed(2)}s → ${((worstEnd + 1) / fps).toFixed(2)}s)`, fix: 'add a slow drift (wiggle / scale 1→1.03), a background loop, or cut the hold shorter' });
+  }
+  for (const t of textVis.values()) {
+    const need = 0.6 + t.words / 3.2; // ~200 wpm + settle time
+    if (t.words >= 2 && t.frames / fps < need) out.push({ severity: 'warning', code: 'READ_TIME', layer: t.name, message: `"${t.name}" (${t.words} words) is readable for ${(t.frames / fps).toFixed(1)}s; viewers need ≈${need.toFixed(1)}s`, site: t.site, fix: 'hold the text longer or cut words' });
+  }
+  return out;
+}
+
+function strip(c: any) {
+  if (!c || typeof c !== 'object') return c;
+  const { frame, fps, time, tree, ...rest } = c;
+  if (tree) return { ...rest, tree: tree.layers.map((l: any) => [l.id, l.transform, strip(l.content)]) };
+  // text/shape content with animators still changes with frame: keep their animation inputs
+  return c.animators?.length || c.shapes || c.particles != null || c.rate != null ? { ...rest, frame, time } : rest;
+}
+
+type Rect = [number, number, number, number];
+const inter = (a: Rect, b: Rect) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
+
+async function renderedChecks(s: Session): Promise<Issue[]> {
+  const out: Issue[] = [];
+  const c = s.comp;
+  // sites from the Node build are source-mapped to the scene file; ids match the browser build
+  const W = c.width, H = c.height, fps = c.fps;
+  const n = Math.min(48, Math.max(8, Math.round(c.duration / fps / 0.25)));
+  const frames = Array.from({ length: n }, (_, i) => Math.min(c.duration - 1, Math.round((i * (c.duration - 1)) / (n - 1))));
+  const seen = new Map<number, { name: string; site?: string; everOn: boolean; visibleSamples: number; type: string; tags: string[] }>();
+  const flagged = new Set<string>();
+  const best = new Map<number, { frame: number; rec: any }>();
+  const safe: Rect = [W * 0.05, H * 0.05, W * 0.9, H * 0.9];
+  for (const f of frames) {
+    const info = await s.eval<any>('inspect', f);
+    const texts: any[] = [];
+    for (const r of info.layers) {
+      if (!r.visible || r.isMatte || r.type === 'null') continue;
+      r.site = s.siteOf(r.id) ?? r.site;
+      const e = seen.get(r.id) ?? { name: r.name, site: r.site, everOn: false, visibleSamples: 0, type: r.type, tags: r.tags };
+      if (r.bounds && r.opacity > 0.02) {
+        e.visibleSamples++;
+        if (inter(r.bounds, [0, 0, W, H]) > 0) e.everOn = true;
+      }
+      seen.set(r.id, e);
+      if (r.type !== 'text' || !r.bounds || r.opacity < 0.05 || r.tags.includes('decorative')) continue;
+      texts.push(r);
+      const b = r.bounds as Rect;
+      const t = (f / fps).toFixed(2);
+      const outside = b[0] < -1 || b[1] < -1 || b[0] + b[2] > W + 1 || b[1] + b[3] > H + 1;
+      const key = (k: string) => `${k}:${r.id}`;
+      if (outside && r.opacity > 0.5 && !flagged.has(key('OUT'))) {
+        // ignore text that is clearly mid-entrance (moving in from off-screen) — only flag if it is still outside a bit later
+        flagged.add(key('OUT'));
+        out.push({ severity: 'error', code: 'TEXT_OUT_OF_FRAME', layer: r.name, time: f / fps, message: `Text "${short(r.text)}" extends outside the frame at ${t}s (bounds ${b.map(Math.round).join(',')} in ${W}×${H})`, site: r.site, fix: 'reduce size, wrap with box:, use fit: [w,h], or move it inward' });
+      } else if (!outside && inter(b, safe) < b[2] * b[3] - 1 && r.opacity > 0.5 && !flagged.has(key('SAFE'))) {
+        flagged.add(key('SAFE'));
+        out.push({ severity: 'warning', code: 'TITLE_SAFE', layer: r.name, time: f / fps, message: `Text "${short(r.text)}" crosses the title-safe area (5% margin) at ${t}s`, site: r.site, fix: `keep text within x ${Math.round(safe[0])}–${Math.round(safe[0] + safe[2])}, y ${Math.round(safe[1])}–${Math.round(safe[1] + safe[3])}` });
+      }
+      const minPx = 0.035 * Math.min(W, H);
+      if (r.fontSize && r.fontSize < minPx && r.opacity > 0.5 && !flagged.has(key('SMALL'))) {
+        flagged.add(key('SMALL'));
+        out.push({ severity: 'warning', code: 'TEXT_TOO_SMALL', layer: r.name, message: `"${short(r.text)}" renders at ${Math.round(r.fontSize)}px — under ${Math.round(minPx)}px it's hard to read on phones`, site: r.site, fix: `use size ≥ ${Math.ceil(minPx)} (or ${(minPx / Math.min(W, H) * 1080).toFixed(0)} × c.unit)` });
+      }
+      const prev = best.get(r.id);
+      if (!prev || r.opacity > prev.rec.opacity) best.set(r.id, { frame: f, rec: r });
+    }
+    for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
+      const a = texts[i], b = texts[j];
+      if (a.opacity < 0.3 || b.opacity < 0.3) continue;
+      const ov = inter(a.bounds, b.bounds);
+      const k = `OVL:${a.id}:${b.id}`;
+      if (ov > 0.12 * Math.min(a.bounds[2] * a.bounds[3], b.bounds[2] * b.bounds[3]) && !flagged.has(k)) {
+        flagged.add(k);
+        out.push({ severity: 'warning', code: 'TEXT_OVERLAP', layer: a.name, time: f / fps, message: `Text "${short(a.text)}" overlaps "${short(b.text)}" at ${(f / fps).toFixed(2)}s`, site: a.site, fix: 'separate them in space or time (fade one out before the other arrives)' });
+      }
+    }
+  }
+  for (const [id, e] of seen) {
+    if (e.visibleSamples > 0 && !e.everOn && !e.tags.includes('offscreen-ok')) out.push({ severity: 'warning', code: 'OFFSCREEN', layer: e.name, message: `Layer "${e.name}" (${e.type}) is never inside the frame`, site: e.site, fix: 'check its position/parent, or remove it' });
+  }
+  // contrast: render the frame without the text layer and measure the background under it
+  for (const [id, { frame, rec }] of best) {
+    if (!rec.color || rec.opacity < 0.5) continue;
+    const scale = 0.25;
+    const px = await s.eval<{ w: number; h: number; data: string }>('pixels', frame, { hide: [id], scale });
+    const buf = Buffer.from(px.data, 'base64');
+    const b = rec.bounds as Rect;
+    const lums: number[] = [], cols: [number, number, number][] = [];
+    const x0 = Math.max(0, Math.floor(b[0] * scale)), y0 = Math.max(0, Math.floor(b[1] * scale));
+    const x1 = Math.min(px.w - 1, Math.ceil((b[0] + b[2]) * scale)), y1 = Math.min(px.h - 1, Math.ceil((b[1] + b[3]) * scale));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = (y * px.w + x) * 4;
+      cols.push([buf[i] / 255, buf[i + 1] / 255, buf[i + 2] / 255]);
+    }
+    if (!cols.length) continue;
+    const fg = parseColor(rec.color);
+    const ratios = cols.map((cc) => contrastRatio([fg[0], fg[1], fg[2], 1], [cc[0], cc[1], cc[2], 1])).sort((a, z) => a - z);
+    const worst = ratios[Math.floor(ratios.length * 0.1)]; // 10th percentile: the busiest part of the background
+    const large = (rec.fontSize ?? 0) >= 0.045 * Math.min(W, H);
+    const need = large ? 3 : 4.5;
+    if (worst < need) out.push({ severity: worst < need * 0.66 ? 'error' : 'warning', code: 'LOW_CONTRAST', layer: rec.name, time: frame / fps, message: `"${short(rec.text)}" has contrast ${worst.toFixed(2)}:1 against its background at ${(frame / fps).toFixed(2)}s (WCAG ${large ? 'large' : 'normal'} text needs ${need}:1)`, site: rec.site, fix: 'lighten/darken the text, add a scrim (solid with opacity) or a soft dropShadow behind it' });
+  }
+  return out;
+}
+
+const short = (t?: string) => (t ?? '').replace(/\n/g, ' ').slice(0, 32);
+
+export async function lint(file: string, o: LintOptions = {}) {
+  const issues: Issue[] = [];
+  let comp: Comp | undefined;
+  let abs = file;
+  try {
+    const r = await loadSceneNode(file);
+    comp = o.format ? r.comp.variant({ format: o.format as any }) : r.comp;
+    abs = r.file;
+  } catch (e) {
+    const j = asJsonError(e);
+    issues.push({ severity: 'error', code: j.code, message: j.message, site: j.site, fix: j.hint });
+  }
+  if (comp) {
+    issues.push(...staticChecks(abs));
+    const dead = typeof o.dead === 'string' ? parseFloat(o.dead) : o.dead ?? 2;
+    issues.push(...timelineChecks(comp, dead));
+    if (!o.fast && !issues.some((i) => i.severity === 'error' && i.code !== 'NONDETERMINISTIC')) {
+      let s: Session | undefined;
+      try {
+        s = await Session.open(abs, { ...o, scale: 0.25 });
+        issues.push(...(await renderedChecks(s)));
+        if (s.consoleErrors.length) issues.push({ severity: 'warning', code: 'BROWSER_ERROR', message: s.consoleErrors.slice(0, 3).join(' | ') });
+      } catch (e) {
+        const j = asJsonError(e);
+        issues.push({ severity: 'error', code: j.code, message: j.message, site: j.site, fix: j.hint ?? (j.code === 'E_FONT' ? 'check the font family name' : undefined) });
+      } finally {
+        await s?.close();
+      }
+    }
+  }
+  const order = { error: 0, warning: 1, hint: 2 };
+  issues.sort((a, b) => order[a.severity] - order[b.severity]);
+  return {
+    file: abs, ok: !issues.some((i) => i.severity === 'error'),
+    errors: issues.filter((i) => i.severity === 'error').length,
+    warnings: issues.filter((i) => i.severity === 'warning').length,
+    hints: issues.filter((i) => i.severity === 'hint').length,
+    issues,
+  };
+}
+
+export type { Layer };

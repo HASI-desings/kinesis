@@ -27,6 +27,12 @@ export interface SessionOptions {
   noMotionBlur?: boolean;
   /** keep browser visible (debug) */
   headed?: boolean;
+  /** serve only (no Chromium) — used by `kinesis preview` */
+  noBrowser?: boolean;
+  /** fixed port for the HTTP server (0 = random) */
+  port?: number;
+  /** extra HTTP routes; return true when handled */
+  routes?: (req: http.IncomingMessage, res: http.ServerResponse, path: string) => boolean;
 }
 
 const MIME: Record<string, string> = {
@@ -87,21 +93,32 @@ export class Session {
     return s;
   }
 
+  /** Real scene file:line for a top-level layer (browser bundle sites are not source-mapped). */
+  siteOf(id: number): string | undefined {
+    return this.comp.layers.find((l) => l.id === id)?.site;
+  }
+
   /** Node-side comp at the requested format (for timing/lint). */
   async init(file: string) {
-    const { comp, file: abs, dir } = await loadSceneNode(file);
-    this.file = abs;
-    this.dir = dir;
-    this.comp = this.opts.format || this.opts.width ? comp.variant({ format: this.opts.format as any, width: this.opts.width, height: this.opts.height }) : comp;
-    await this.prepare();
-    this.bundle = await bundleBrowser(abs);
+    await this.load(file);
     await this.startServer();
+    if (this.opts.noBrowser) return;
     this.browser = await chromium.launch({
       headless: !this.opts.headed,
       args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--force-color-profile=srgb', '--font-render-hinting=none', '--disable-lcd-text', '--hide-scrollbars'],
     });
     const n = Math.max(1, this.opts.workers ?? 1);
     this.pages = await Promise.all(Array.from({ length: n }, () => this.newPage()));
+  }
+
+  /** (Re)build the scene: Node comp, assets, fonts and the browser bundle. Safe to call again for hot reload. */
+  async load(file = this.file) {
+    const { comp, file: abs, dir } = await loadSceneNode(file);
+    this.file = abs;
+    this.dir = dir;
+    this.comp = this.opts.format || this.opts.width ? comp.variant({ format: this.opts.format as any, width: this.opts.width, height: this.opts.height }) : comp;
+    await this.prepare();
+    this.bundle = await bundleBrowser(abs);
   }
 
   private register(abs: string): string {
@@ -191,13 +208,14 @@ export class Session {
         });
         return;
       }
+      if (this.opts.routes?.(req, res, p)) return;
       if (p === '/' || p === '/index.html') {
         res.writeHead(200, { 'content-type': 'text/html' });
         res.end(this.html());
         return;
       }
       if (p === '/bundle.js') {
-        res.writeHead(200, { 'content-type': 'text/javascript' });
+        res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' });
         res.end(this.bundle);
         return;
       }
@@ -213,7 +231,7 @@ export class Session {
       }
       res.writeHead(404).end('not found');
     });
-    await new Promise<void>((r) => this.server.listen(0, '127.0.0.1', r));
+    await new Promise<void>((r) => this.server.listen(this.opts.port ?? 0, '127.0.0.1', r));
     this.port = (this.server.address() as any).port;
   }
 

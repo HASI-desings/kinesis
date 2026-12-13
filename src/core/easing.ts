@@ -190,12 +190,13 @@ const aePresets = {
 export const easings = { ...penner, ...aePresets, hold } as const;
 export type EaseName = keyof typeof easings;
 
-for (const [k, f] of Object.entries(easings)) (f as EaseFn).easeName ??= k;
+for (const [k, f] of Object.entries(easings)) if (!(f as EaseFn).easeName || (f as EaseFn).easeName!.startsWith('cubicBezier(')) (f as EaseFn).easeName = k;
 
 export const DEFAULT_EASE: EaseName = 'easyEase';
 
 export class EaseError extends Error {
   code = 'E_EASE';
+  hint = "use a named ease ('easyEase', 'expoOut', 'smooth', 'snappy', 'backOut', 'hold' …), a bezier [x1,y1,x2,y2], or a spring { stiffness, damping }";
 }
 
 /** Normalize anything ease-like into an EaseFn. */
@@ -210,8 +211,10 @@ export function toEase(e: EaseLike | undefined | null): EaseFn {
       const [a, b, c, d] = m[1].split(',').map(Number);
       return cubicBezier(a, b, c, d);
     }
-    const near = Object.keys(easings).filter((k) => k.toLowerCase().includes(e.toLowerCase().replace(/^ease/, '')));
-    throw new EaseError(`Unknown easing "${e}".${near.length ? ` Did you mean: ${near.slice(0, 4).join(', ')}?` : ''}`);
+    const names = Object.keys(easings);
+    const q = e.toLowerCase();
+    const near = names.map((k) => [k, editDistance(k.toLowerCase(), q)] as const).filter(([k, d]) => d <= 3 || k.toLowerCase().includes(q.replace(/^ease/, ''))).sort((a, b) => a[1] - b[1]).map(([k]) => k);
+    throw new EaseError(`Unknown easing "${e}".${near.length ? ` Did you mean ${near.slice(0, 3).map((n) => `'${n}'`).join(' or ')}?` : ''}`);
   }
   if (Array.isArray(e) && e.length === 4) return cubicBezier(e[0], e[1], e[2], e[3]);
   if (typeof e === 'object') return spring(e as SpringOptions);
@@ -219,3 +222,14 @@ export function toEase(e: EaseLike | undefined | null): EaseFn {
 }
 
 export const easingNames = Object.keys(easings) as EaseName[];
+
+/** Levenshtein distance, for "did you mean" suggestions. */
+export function editDistance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}

@@ -15,6 +15,7 @@ import { toEase, type EaseLike } from './easing.ts';
 import { toFrames, type TimeLike } from './time.ts';
 import { staggerOrder } from './comp.ts';
 import { hash32, hashFloat } from './noise.ts';
+import type { Prop } from './property.ts';
 
 export interface TextAnimProps {
   opacity?: number;
@@ -29,13 +30,14 @@ export interface TextAnimProps {
   color?: string;
 }
 
+/** start/end/offset/amount may be animated (key(), expr) — they are evaluated per frame before selection. */
 export interface RangeSelector {
-  start?: number;
-  end?: number;
-  offset?: number;
+  start?: Prop<number>;
+  end?: Prop<number>;
+  offset?: Prop<number>;
   shape?: 'square' | 'rampUp' | 'rampDown' | 'triangle' | 'round' | 'smooth';
   /** 0..1 overall selection strength */
-  amount?: number;
+  amount?: Prop<number>;
   randomize?: boolean;
   seed?: number;
   /** softness of square edges in units (AE "smoothness") */
@@ -83,7 +85,8 @@ export function selectAmount(a: TextAnimator, u: UnitIndex, timeSec: number, fps
     const e = toEase(s.ease ?? 'expoOut')(p);
     return (s.direction ?? 'in') === 'in' ? 1 - e : e;
   }
-  const r = a.range ?? {};
+  // animated fields are already evaluated to numbers by evalDeep before we get here
+  const r = (a.range ?? {}) as Omit<RangeSelector, "start" | "end" | "offset" | "amount"> & { start?: number; end?: number; offset?: number; amount?: number };
   const n = u.count;
   let idx = u.index;
   if (r.randomize) {
@@ -162,7 +165,7 @@ export function glyphState(
 }
 
 // ------------------------------------------------------------------ animator presets
-type RevealOpts = Omit<StaggerSelector, 'direction'> & { by?: 'char' | 'word' | 'line'; from?: TextAnimProps; order?: StaggerSelector['from'] };
+type RevealOpts = Omit<StaggerSelector, 'direction' | 'from'> & { by?: 'char' | 'word' | 'line'; from?: TextAnimProps; order?: StaggerSelector['from'] };
 
 /** Units rise/fade in one after another. from = starting state. */
 export function reveal(o: RevealOpts = {}): TextAnimator {

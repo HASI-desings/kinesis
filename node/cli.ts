@@ -127,7 +127,9 @@ export async function main(argv = process.argv.slice(2)) {
       }
       case 'preview': {
         const { preview } = await import('./preview.ts');
-        await preview(need(), { port: flags.port ? Number(flags.port) : 5173, format: flags.format });
+        const p = await preview(need(), { port: flags.port ? Number(flags.port) : 4173, format: flags.format, scale: num(flags.scale), open: !flags.noOpen });
+        console.log(`▶ preview  ${p.url}\n  hot reload on · space play · ←/→ step · Ctrl+C to stop`);
+        await new Promise(() => {});
         return;
       }
       case 'new': {

@@ -128,9 +128,13 @@ function geometry(it: any, frame: number, fps: number): Path | null {
     case 'ellipse': p = ellipsePath(it.size[0], it.size[1]); break;
     case 'polygon': p = polygonPath(Math.max(3, Math.round(it.points)), it.radius, it.roundness ?? 0); break;
     case 'star': p = starPath(Math.max(2, Math.round(it.points)), it.outerRadius, it.innerRadius, it.roundness ?? 0); break;
-    case 'path': p = isPath(it.d) ? it.d : parseSvgPath(String(it.d)); if (it.closed) p = { kind: 'path', contours: p.contours.map((c) => ({ ...c, closed: true })) }; break;
+    case 'path': { const q: Path = isPath(it.d) ? it.d : parseSvgPath(String(it.d)); p = it.closed ? { kind: 'path', contours: q.contours.map((c) => ({ ...c, closed: true })) } : q; break; }
     default: return null;
   }
+  return modifyPath(p!, it, frame, fps);
+}
+
+function modifyPath(p: Path, it: any, frame: number, fps: number): Path {
   if (it.roundCorners) p = roundCorners(p, it.roundCorners);
   if (it.offsetPath) p = offsetPath(p, it.offsetPath);
   if (it.wigglePath && it.wigglePath.size) {
