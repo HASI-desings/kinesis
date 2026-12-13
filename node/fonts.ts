@@ -1,0 +1,114 @@
+/**
+ * Font resolution: vendored (assets/fonts) → user cache → Google Fonts download → explicit file.
+ * Every face is registered in the page with the FontFace API and awaited BEFORE frame 0,
+ * so there is never a font flash and renders are reproducible offline once cached.
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve, extname } from 'node:path';
+import { ROOT } from './bundle.ts';
+import { KinesisError } from '../src/core/errors.ts';
+
+export interface FontFaceFile { family: string; weight: string; style: string; file: string; unicodeRange?: string }
+
+const VENDORED = join(ROOT, 'assets/fonts');
+const USER_CACHE = join(process.env.KINESIS_FONT_CACHE ?? join(homedir(), '.cache/kinesis/fonts'));
+
+const slug = (f: string) => f.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+
+/** Families that exist on most systems and need no download. */
+const SYSTEM = new Set(['system-ui', 'sans-serif', 'serif', 'monospace', 'Arial', 'Helvetica', 'Times New Roman', 'Courier New', 'Georgia', 'Menlo', 'SF Pro Display', 'Helvetica Neue']);
+
+function readManifest(dir: string): FontFaceFile[] | null {
+  const m = join(dir, 'faces.json');
+  if (!existsSync(m)) return null;
+  const faces: FontFaceFile[] = JSON.parse(readFileSync(m, 'utf8'));
+  return faces.map((f) => ({ ...f, file: join(dir, f.file) }));
+}
+
+/** Download a family's faces (latin + latin-ext subsets) from Google Fonts into `dir`. */
+export async function downloadGoogleFont(family: string, weights: string[], italic: boolean, dir: string): Promise<FontFaceFile[]> {
+  const axis = italic ? `ital,wght@${weights.flatMap((w) => [`0,${w}`, `1,${w}`]).join(';')}` : `wght@${weights.join(';')}`;
+  const url = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, '+')}:${axis}&display=block`;
+  let css: string;
+  try {
+    const r = await fetch(url, { headers: { 'user-agent': UA } });
+    if (!r.ok) {
+      // some families have a fixed weight set; retry without axis
+      const r2 = await fetch(`https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, '+')}&display=block`, { headers: { 'user-agent': UA } });
+      if (!r2.ok) throw new Error(`HTTP ${r.status}`);
+      css = await r2.text();
+    } else css = await r.text();
+  } catch (e: any) {
+    throw new KinesisError('E_FONT', `Could not load Google Font "${family}": ${e.message}`, { hint: `Check the family name at fonts.google.com, or ship the file: c.font('${family}', { src: './fonts/${slug(family)}.woff2' })` });
+  }
+  mkdirSync(dir, { recursive: true });
+  const faces: FontFaceFile[] = [];
+  const blocks = css.split('@font-face').slice(1);
+  let prevComment = '';
+  const comments = [...css.matchAll(/\/\*\s*([\w-]+)\s*\*\/\s*@font-face/g)].map((m) => m[1]);
+  let i = 0;
+  for (const b of blocks) {
+    const subset = comments[i++] ?? prevComment;
+    prevComment = subset;
+    if (subset && subset !== 'latin' && subset !== 'latin-ext') continue;
+    const weight = /font-weight:\s*([\d ]+);/.exec(b)?.[1]?.trim() ?? '400';
+    const style = /font-style:\s*(\w+);/.exec(b)?.[1] ?? 'normal';
+    const src = /url\((https:[^)]+)\)/.exec(b)?.[1];
+    const range = /unicode-range:\s*([^;]+);/.exec(b)?.[1];
+    if (!src) continue;
+    const name = `${slug(family)}-${weight.replace(' ', '_')}-${style}-${subset || 'all'}${extname(new URL(src).pathname) || '.woff2'}`;
+    const out = join(dir, name);
+    if (!existsSync(out)) {
+      const r = await fetch(src);
+      if (!r.ok) throw new KinesisError('E_FONT', `Font download failed for ${family}: HTTP ${r.status}`);
+      writeFileSync(out, Buffer.from(await r.arrayBuffer()));
+    }
+    faces.push({ family, weight, style, file: name, unicodeRange: range });
+  }
+  if (!faces.length) throw new KinesisError('E_FONT', `Google Fonts returned no faces for "${family}"`);
+  writeFileSync(join(dir, 'faces.json'), JSON.stringify(faces, null, 1));
+  return faces.map((f) => ({ ...f, file: join(dir, f.file) }));
+}
+
+const memo = new Map<string, Promise<FontFaceFile[]>>();
+
+/**
+ * Resolve a family to local font files. `weights` are the weights the scene uses (only matters for
+ * downloads; vendored/variable fonts cover their range).
+ */
+export function resolveFont(family: string, weights: string[] = ['400', '700'], italic = false, src?: string, baseDir = process.cwd()): Promise<FontFaceFile[]> {
+  const key = `${family}|${weights.join(',')}|${italic}|${src ?? ''}`;
+  let p = memo.get(key);
+  if (p) return p;
+  p = (async () => {
+    if (src) {
+      const abs = resolve(baseDir, src);
+      if (!existsSync(abs)) throw new KinesisError('E_FONT', `Font file not found: ${abs}`, { hint: 'Paths are relative to the scene file.' });
+      return [{ family, weight: '100 900', style: italic ? 'italic' : 'normal', file: abs }];
+    }
+    if (SYSTEM.has(family)) return [];
+    for (const dir of [join(VENDORED, slug(family)), join(USER_CACHE, slug(family))]) {
+      const m = readManifest(dir);
+      if (m && coversWeights(m, weights, italic)) return m;
+    }
+    // download (union with previously cached weights)
+    const dir = join(USER_CACHE, slug(family));
+    const prev = readManifest(dir) ?? [];
+    const all = [...new Set([...weights, ...prev.map((f) => f.weight.split(' ')[0])])].sort();
+    return downloadGoogleFont(family, all, italic || prev.some((f) => f.style === 'italic'), dir);
+  })();
+  memo.set(key, p);
+  return p;
+}
+
+function coversWeights(faces: FontFaceFile[], weights: string[], italic: boolean): boolean {
+  return weights.every((w) => faces.some((f) => {
+    if (italic && f.style !== 'italic') return false;
+    const [a, b] = f.weight.split(' ').map(Number);
+    const n = Number(w);
+    return b ? n >= a && n <= b : n === a;
+  }));
+}
