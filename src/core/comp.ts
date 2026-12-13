@@ -51,6 +51,7 @@ export interface TransformOptions {
 }
 
 export interface MaskSpec {
+  /** Path in layer space RELATIVE TO THE LAYER'S ANCHOR (centre by default): ellipsePath(300,300) is centred on the layer. */
   path: Prop<Path | string>;
   mode?: 'add' | 'subtract' | 'intersect' | 'difference';
   feather?: Prop<number>;

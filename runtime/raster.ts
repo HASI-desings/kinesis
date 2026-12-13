@@ -616,10 +616,11 @@ function overLife(vals: number[], u: number): number {
 
 // ------------------------------------------------------------------ masks
 /** Rasterize a layer's masks into an alpha canvas covering rect at scale s. Returns null if no masks. */
-export function rasterMasks(masks: any[], rect: Rect, s: number): HTMLCanvasElement | null {
+export function rasterMasks(masks: any[], rect: Rect, s: number, origin: number[] = [0, 0]): HTMLCanvasElement | null {
   if (!masks || !masks.length) return null;
   const { c, ctx } = canvasFor(rect, s);
-  const base = ctx.getTransform();
+  // mask paths are authored relative to the layer's anchor point (its centre by default)
+  const base = ctx.getTransform().translate(origin[0], origin[1]);
   // AE: first mask in 'add' mode starts from empty; first in subtract/intersect starts from full
   const first = masks[0].mode ?? 'add';
   if (first === 'subtract' || first === 'intersect') {

@@ -369,7 +369,7 @@ export class Compositor {
     let rect = raster.rect;
     // masks
     if (l.masks.length) {
-      const mc = rasterMasks(l.masks, rect, tex.w / rect[2]);
+      const mc = rasterMasks(l.masks, rect, tex.w / rect[2], resolveAnchor(l.transform.anchor, raster.contentBox));
       if (mc) {
         const mt = g.upload(mc);
         const out = g.target(tex.w, tex.h);
