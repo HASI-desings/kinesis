@@ -398,7 +398,7 @@ export function rasterText(c: any, s: number): Raster {
     ink = unionRect(ink, [cx - r, cy - L.ascent * st.scale - st.blur * 2.5 - 2, 2 * r, (L.ascent + L.descent) * st.scale + st.blur * 5 + 4]);
   }
   const shadowPad = c.shadow ? c.shadow.blur * 2 + Math.hypot(...(c.shadow.offset ?? [0, 0])) : 0;
-  const area = padRect(unionRect(ink, box), 4 + shadowPad);
+  const area = padRect(onPath && ink ? ink : unionRect(ink, box), 4 + shadowPad);
   const { c: cv, ctx, rect } = canvasFor(area, s);
   ctx.font = L.font;
   try { (ctx as any).fontKerning = 'normal'; } catch { /* */ }
@@ -445,8 +445,14 @@ export function rasterText(c: any, s: number): Raster {
     ctx.restore();
   }
   const inkR = ink ?? [0, 0, 0, 0];
+  // text on a path anchors to the path, not the (irrelevant) line box
+  let contentBox: Rect = box;
+  if (onPath) {
+    const pb = pathBounds(isPath(c.path) ? c.path : parseSvgPath(String(c.path)));
+    contentBox = [pb.x, pb.y, pb.w, pb.h];
+  }
   return {
-    canvas: cv, rect, contentBox: box, ink: inkR,
+    canvas: cv, rect, contentBox, ink: inkR,
     meta: { text: L.lines.map((l) => l.text).join('\n'), fontSize: size, color: typeof baseFill === 'string' ? baseFill : baseFill?.stops?.[0]?.[1], font: c.font ?? 'Inter', lines: L.lines.length },
   };
 }
