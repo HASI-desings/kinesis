@@ -1,0 +1,31 @@
+{
+  "name": "kinesis",
+  "version": "0.1.0",
+  "description": "Agent-native motion graphics engine. After Effects concepts as a deterministic, code-first API rendered by headless Chromium + ffmpeg.",
+  "type": "module",
+  "license": "MIT",
+  "bin": { "kinesis": "bin/kinesis.mjs" },
+  "main": "src/index.ts",
+  "exports": { ".": "./src/index.ts", "./presets": "./presets/index.ts", "./styles": "./styles/index.ts" },
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "kinesis": "node bin/kinesis.mjs",
+    "test": "vitest run tests/unit",
+    "test:golden": "vitest run tests/golden",
+    "test:all": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "showcase": "node bin/kinesis.mjs showcase"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.17.0",
+    "esbuild": "^0.25.0",
+    "playwright": "1.63.0",
+    "tsx": "^4.19.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.2.0"
+  }
+}

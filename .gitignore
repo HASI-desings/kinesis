@@ -1,0 +1,6 @@
+node_modules/
+out/
+.kinesis-cache/
+*.log
+.DS_Store
+tests/golden/__diff__/
