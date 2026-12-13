@@ -72,18 +72,19 @@ void main(){
 }`;
 
 const FS_RADBLUR = HDR + `
-uniform vec2 u_center; uniform float u_amount; uniform int u_spin;
+uniform vec2 u_center; uniform float u_amount; uniform int u_spin; uniform float u_decay;
 void main(){
-  vec4 acc = vec4(0.0);
+  vec4 acc = vec4(0.0); float ws = 0.0;
   vec2 d = v_uv - u_center;
   for (int i = 0; i < 48; i++) {
     float t = float(i) / 47.0;
     vec2 uv;
     if (u_spin == 1) { float a = (t - 0.5) * u_amount; float c = cos(a), s = sin(a); uv = u_center + vec2(c*d.x - s*d.y, s*d.x + c*d.y); }
     else uv = u_center + d * (1.0 - u_amount * t);
-    acc += texture(u_tex, uv);
+    float w = u_decay > 0.0 ? pow(1.0 - t * 0.98, u_decay) : 1.0;
+    acc += texture(u_tex, uv) * w; ws += w;
   }
-  o = acc / 48.0;
+  o = acc / ws * (u_decay > 0.0 ? 1.0 + u_decay * 0.15 : 1.0);
 }`;
 
 const FS_THRESH = HDR + `
@@ -407,7 +408,7 @@ export class Effects {
         return this.one(src, 'radblur', FS_RADBLUR, {
           u_center: [(ctr[0] - c.rect[0]) / c.rect[2], (ctr[1] - c.rect[1]) / c.rect[3]],
           u_amount: p.type === 'spin' ? ((p.amount ?? 0.2) * Math.PI) / 2 : (p.amount ?? 0.2),
-          u_spin: p.type === 'spin' ? 1 : 0,
+          u_spin: p.type === 'spin' ? 1 : 0, u_decay: 0,
         });
       }
       case 'glow': {
@@ -424,11 +425,12 @@ export class Effects {
       case 'lightRays': {
         const bright = this.one(src, 'thresh', FS_THRESH, { u_thr: p.threshold ?? 0.3 });
         const ctr = p.center ?? [c.rect[0] + c.rect[2] / 2, c.rect[1] + c.rect[3] / 2];
-        const rays = this.one(bright, 'radblur', FS_RADBLUR, { u_center: [(ctr[0] - c.rect[0]) / c.rect[2], (ctr[1] - c.rect[1]) / c.rect[3]], u_amount: p.length ?? 0.5, u_spin: 0 });
-        const rays2 = this.one(rays, 'radblur', FS_RADBLUR, { u_center: [(ctr[0] - c.rect[0]) / c.rect[2], (ctr[1] - c.rect[1]) / c.rect[3]], u_amount: (p.length ?? 0.5) * 0.5, u_spin: 0 });
+        const cuv = [(ctr[0] - c.rect[0]) / c.rect[2], (ctr[1] - c.rect[1]) / c.rect[3]];
+        const rays = this.one(bright, 'radblur', FS_RADBLUR, { u_center: cuv, u_amount: p.length ?? 0.5, u_spin: 0, u_decay: 1.5 });
+        const rays2 = this.one(rays, 'radblur', FS_RADBLUR, { u_center: cuv, u_amount: (p.length ?? 0.5) * 0.4, u_spin: 0, u_decay: 0.8 });
         g.release(bright); g.release(rays);
         const tint = p.color ? col(p.color, '#fff') : null;
-        const out = this.one(src, 'add', FS_ADD, { u_add: rays2, u_k: (p.intensity ?? 1) * 2, u_tint: tint ? tint.slice(0, 3) : [1, 1, 1], u_useTint: tint ? 1 : 0, u_inner: 0.6 });
+        const out = this.one(src, 'add', FS_ADD, { u_add: rays2, u_k: (p.intensity ?? 1), u_tint: tint ? tint.slice(0, 3) : [1, 1, 1], u_useTint: tint ? 1 : 0, u_inner: 0.6 });
         g.release(rays2);
         return out;
       }
