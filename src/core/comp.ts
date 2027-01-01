@@ -20,6 +20,7 @@ import type { TextAnimator } from './text.ts';
 import { sequence as buildSequence, captions as buildCaptions, toGain, type Clip, type SequenceOptions, type SoundOptions, type SoundTrack, type CaptionOptions } from './timeline.ts';
 import type { Cue } from './edit.ts';
 import { PhysicsWorld, type PhysicsOptions } from './physics.ts';
+import { MATERIALS, type Scene3DOptions } from './mesh.ts';
 import { Tracker, type TrackRequest, type TrackData, type TrackOptions } from './tracking.ts';
 
 // ------------------------------------------------------------------ public option types
@@ -245,7 +246,7 @@ export interface RenderTree {
   motionBlur: { shutterAngle: number; shutterPhase: number; samples: number };
 }
 
-export type LayerType = 'solid' | 'shape' | 'text' | 'image' | 'video' | 'svg' | 'null' | 'adjustment' | 'camera' | 'precomp' | 'particles';
+export type LayerType = 'solid' | 'shape' | 'text' | 'image' | 'video' | 'svg' | 'null' | 'adjustment' | 'camera' | 'precomp' | 'particles' | 'scene3d';
 
 // ------------------------------------------------------------------ layer
 export class Layer {
@@ -603,6 +604,13 @@ export class Comp {
         return { width: this.width, height: this.height };
       case 'particles':
         return { ...this.evalDeep(stripLayerProps(p), l, frame, 'particles'), time: localFrame / this.fps, fps: this.fps };
+      case 'scene3d': {
+        const o = this.evalDeep(stripLayerProps(p), l, frame, 'scene3d');
+        o.width = p.width ?? this.width;
+        o.height = p.height ?? this.height;
+        o.objects = (o.objects ?? []).map((ob: any) => ({ ...ob, material: resolveMaterial(ob.material) }));
+        return o;
+      }
       case 'precomp': {
         const child: Comp = p.comp;
         let childFrame: number;
@@ -626,6 +634,17 @@ function E2(c: Comp, l: Layer, frame: number, v: any, path: string) {
 }
 
 const LAYER_KEYS = new Set(['name', 'parent', 'in', 'out', 'blend', 'effects', 'masks', 'matte', 'threeD', 'motionBlur', 'visible', 'tags', 'anchor', 'position', 'scale', 'rotation', 'rotationX', 'rotationY', 'opacity', 'skew', 'skewAxis', 'x', 'y', 'z']);
+function resolveMaterial(m: any): any {
+  if (m == null) return { ...MATERIALS.clay };
+  if (typeof m === 'string') {
+    if (MATERIALS[m]) return { ...MATERIALS[m] };
+    if (m.startsWith('#') || m.startsWith('rgb') || m.startsWith('hsl')) return { ...MATERIALS.plastic, color: m };
+    throw new KinesisError('E_SCENE3D', `unknown material "${m}"`, { hint: `use one of ${Object.keys(MATERIALS).join(', ')}, a colour, or { preset, color, metalness, roughness, ... }` });
+  }
+  const { preset, ...rest } = m;
+  return { ...(preset ? resolveMaterial(preset) : {}), ...rest };
+}
+
 function stripLayerProps(p: Record<string, any>) {
   const o: Record<string, any> = {};
   for (const k of Object.keys(p)) if (!LAYER_KEYS.has(k)) o[k] = p[k];
@@ -710,6 +729,13 @@ export class CompBuilder {
     return this.add('precomp', { ...opts, comp: child });
   }
   particles(opts: ParticleOptions = {}) { return this.add('particles', { ...opts }); }
+
+  /** Real 3D: lit, shaded meshes (extruded text/logos, primitives) with PBR materials, shadows and DOF. */
+  scene3d(opts: Scene3DOptions) {
+    if (!opts || !Array.isArray(opts.objects)) throw new KinesisError('E_SCENE3D', 'scene3d() needs objects: [...]', { hint: "c.scene3d({ objects: [{ geometry: mesh.text('HELLO'), material: 'chrome' }] })", site: captureSite() });
+    for (const ob of opts.objects) if (ob.material !== undefined && typeof ob.material !== 'function') resolveMaterial(ob.material);
+    return this.add('scene3d', { ...opts });
+  }
 
   /** Register a font (Google Fonts family name or local file via src). Returns the family name. */
   font(family: string, opts: { weights?: (number | string)[]; italic?: boolean; src?: string } = {}): string {

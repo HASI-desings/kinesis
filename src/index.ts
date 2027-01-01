@@ -29,6 +29,8 @@ export { overshoot, anticipate, followThrough, tween, inOut, pulse, scaleTime, a
 export { speedRamp, bpmGrid, everyNth, parseSubtitles, chunkCues } from './core/edit.ts';
 export type { Cue, RampKey } from './core/edit.ts';
 export { PhysicsWorld } from './core/physics.ts';
+export { mesh, MATERIALS } from './core/mesh.ts';
+export type { Geometry, Material, Object3D, Light3D, Camera3D, Scene3DOptions } from './core/mesh.ts';
 export type { BodyOptions, PhysicsOptions } from './core/physics.ts';
 export { Tracker } from './core/tracking.ts';
 export type { TrackOptions, TrackData } from './core/tracking.ts';

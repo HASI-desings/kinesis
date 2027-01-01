@@ -16,6 +16,7 @@ import { pathBounds, parseSvgPath, isPath } from '../src/core/path.ts';
 import type { Comp, RenderTree, EvalLayer } from '../src/core/comp.ts';
 import { BLEND_MODES } from '../src/core/comp.ts';
 import { parseColor } from '../src/core/color.ts';
+import { Scene3DRenderer } from './scene3d.ts';
 
 const FS_TEX = `#version 300 es
 precision highp float;
@@ -158,9 +159,12 @@ export class Compositor {
   private tick = 0;
   records: LayerRecord[] = [];
 
+  private scene3d: Scene3DRenderer;
+  private s3dKeys: string[] = [];
   constructor(canvas: HTMLCanvasElement, public assets: Assets) {
     this.g = new GL(canvas);
     this.fx = new Effects(this.g);
+    this.scene3d = new Scene3DRenderer(this.g);
   }
 
   /** Render a comp at frame into a new pooled float target of size W*scale × H*scale. */
@@ -340,7 +344,22 @@ export class Compositor {
     let pendingProcKey: string | null = null;
     const fxs = l.effects;
     const hasGenerator = fxs.some((e) => GENERATOR_FX.has(e.type));
-    if (l.type === 'precomp') {
+    if (l.type === 'scene3d') {
+      const c = l.content;
+      const box: Rect = [0, 0, c.width, c.height];
+      const key = `scene3d|${s}|${JSON.stringify(c)}`;
+      const hit = this.cache.get(key);
+      if (hit) { hit.used = this.tick; tex = hit.tex; }
+      else {
+        tex = this.scene3d.render(c, s);
+        tex.pooled = false; // owned by the cache from now on
+        this.cache.set(key, { tex, raster: { canvas: null as any, rect: box, contentBox: box, ink: box }, used: this.tick });
+        // animated 3D renders a new image per frame: keep only the few most recent
+        this.s3dKeys.push(key);
+        while (this.s3dKeys.length > 3) { const k = this.s3dKeys.shift()!; const e = this.cache.get(k); if (e && e.tex !== tex) { this.g.destroy(e.tex); this.cache.delete(k); } }
+      }
+      raster = { canvas: null as any, rect: box, contentBox: box, ink: box };
+    } else if (l.type === 'precomp') {
       const c = l.content;
       const box: Rect = [0, 0, c.width, c.height];
       if (!c.tree) return { tex: null, rect: box, contentBox: box, ink: [0, 0, 0, 0], s };
