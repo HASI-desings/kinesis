@@ -187,7 +187,12 @@ const aePresets = {
   overshoot: cubicBezier(0.34, 1.56, 0.64, 1),
 };
 
-export const easings = { ...penner, ...aePresets, hold } as const;
+/** Short aliases people (and agents) naturally type. */
+const aliases = {
+  expoIn: penner.easeInExpo, backOut: penner.easeOutBack, backIn: penner.easeInBack, backInOut: penner.easeInOutBack,
+  sineInOut: penner.easeInOutSine, circOut: penner.easeOutCirc, elasticOut: penner.easeOutElastic, bounceOut: penner.easeOutBounce,
+};
+export const easings = { ...penner, ...aePresets, hold, ...aliases } as const;
 export type EaseName = keyof typeof easings;
 
 for (const [k, f] of Object.entries(easings)) if (!(f as EaseFn).easeName || (f as EaseFn).easeName!.startsWith('cubicBezier(')) (f as EaseFn).easeName = k;

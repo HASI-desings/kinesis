@@ -29,12 +29,13 @@ function readManifest(dir: string): FontFaceFile[] | null {
 }
 
 /** Download a family's faces (latin + latin-ext subsets) from Google Fonts into `dir`. */
-export async function downloadGoogleFont(family: string, weights: string[], italic: boolean, dir: string): Promise<FontFaceFile[]> {
+export async function downloadGoogleFont(family: string, weights: string[], italic: boolean, dir: string, opts: { strict?: boolean } = {}): Promise<FontFaceFile[]> {
   const axis = italic ? `ital,wght@${weights.flatMap((w) => [`0,${w}`, `1,${w}`]).join(';')}` : `wght@${weights.join(';')}`;
   const url = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, '+')}:${axis}&display=block`;
   let css: string;
   try {
     const r = await fetch(url, { headers: { 'user-agent': UA } });
+    if (!r.ok && opts.strict) throw new Error(`HTTP ${r.status}`);
     if (!r.ok) {
       // some families have a fixed weight set; retry without axis
       const r2 = await fetch(`https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, '+')}&display=block`, { headers: { 'user-agent': UA } });

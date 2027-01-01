@@ -134,7 +134,7 @@ export async function main(argv = process.argv.slice(2)) {
       }
       case 'new': {
         const { scaffold } = await import('./scaffold.ts');
-        const r = scaffold(scene ?? 'my-scene', { preset: flags.preset, style: flags.style, format: flags.format, dir: flags.dir });
+        const r = scaffold(scene ?? 'my-scene', { preset: flags.preset, style: flags.style, format: flags.format, dir: flags.dir, force: !!flags.force });
         print(`✓ created ${r.file}\n  next: kinesis lint ${r.file} && kinesis contact ${r.file} --out out/contact.png`, r);
         return;
       }
