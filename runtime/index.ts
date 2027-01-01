@@ -27,6 +27,8 @@ export interface BootConfig {
   token?: string;
   /** data prepared in Node for effects (parsed LUTs, …), keyed 'kind:src' */
   extras?: Record<string, any>;
+  /** motion-tracking results keyed by request */
+  tracks?: Record<string, any>;
 }
 
 declare global {
@@ -82,6 +84,10 @@ export function boot(sceneModule: any) {
   canvas.width = W;
   canvas.height = H;
   const compositor = new Compositor(canvas, assets);
+  if (cfg.tracks) {
+    const m = new Map(Object.entries(cfg.tracks));
+    for (const c of collectComps(comp)) c.trackData = m;
+  }
   if (cfg.audio) {
     const q = makeAudioQuery(cfg.audio);
     for (const c of collectComps(comp)) c.audioQuery = q;

@@ -3,6 +3,8 @@
  * Every CLI command (still, contact, inspect, lint, render, preview) is built on this.
  */
 import { parseCube } from './lut.ts';
+import { runTrack } from './track.ts';
+import type { TrackData } from '../src/core/tracking.ts';
 import http from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, readdirSync, statSync, readFileSync } from 'node:fs';
@@ -40,6 +42,15 @@ const MIME: Record<string, string> = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf', '.js': 'text/javascript', '.html': 'text/html',
 };
+
+/** Run every c.track() job in the comp tree and attach the results (Node side). Returns them for the browser. */
+export function injectTracks(comp: Comp, dir: string): Record<string, TrackData> {
+  const out: Record<string, TrackData> = {};
+  for (const c of allComps(comp)) for (const t of c.tracks) out[t.key] ??= runTrack(dir, t);
+  const m = new Map(Object.entries(out));
+  for (const c of allComps(comp)) c.trackData = m;
+  return out;
+}
 
 export function allComps(c: Comp, out = new Set<Comp>()): Set<Comp> {
   if (out.has(c)) return out;
@@ -171,9 +182,10 @@ export class Session {
       const q = makeAudioQuery(this.audio);
       for (const c of allComps(this.comp)) c.audioQuery = q;
     }
+    const tracks = injectTracks(this.comp, this.dir);
     this.config = {
       format: this.opts.format, width: this.opts.width, height: this.opts.height,
-      scale: this.opts.scale ?? 1, assets, fonts, videos, audio: this.audio, extras,
+      scale: this.opts.scale ?? 1, assets, fonts, videos, audio: this.audio, extras, tracks,
       transparent: this.opts.transparent ?? this.comp.background == null, noMotionBlur: this.opts.noMotionBlur, token: this.token,
     };
   }

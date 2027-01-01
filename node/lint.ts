@@ -14,6 +14,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { analyzeAudio } from './audio.ts';
+import { injectTracks } from './session.ts';
 import { makeAudioQuery } from '../src/core/audio.ts';
 import { loadSceneNode } from './bundle.ts';
 import { Session, allComps, type SessionOptions } from './session.ts';
@@ -283,6 +284,7 @@ export async function lint(file: string, o: LintOptions = {}) {
       const q = makeAudioQuery(await analyzeAudio(resolve(dirname(abs), comp.audioSrc), comp.fps));
       for (const x of allComps(comp)) x.audioQuery = q;
     }
+    injectTracks(comp, dirname(abs));
   } catch (e) {
     const j = asJsonError(e);
     issues.push({ severity: 'error', code: j.code, message: j.message, site: j.site, fix: j.hint });

@@ -19,6 +19,7 @@ import type { ShapeItem } from './shapes.ts';
 import type { TextAnimator } from './text.ts';
 import { sequence as buildSequence, captions as buildCaptions, toGain, type Clip, type SequenceOptions, type SoundOptions, type SoundTrack, type CaptionOptions } from './timeline.ts';
 import type { Cue } from './edit.ts';
+import { Tracker, type TrackRequest, type TrackData, type TrackOptions } from './tracking.ts';
 
 // ------------------------------------------------------------------ public option types
 export type Vec = number[];
@@ -345,6 +346,9 @@ export class Comp {
   audioQuery?: AudioQuery;
   /** extra sound tracks mixed at render time (c.sound) */
   sounds: SoundTrack[] = [];
+  /** motion-tracking jobs (c.track), analysed in Node before evaluation */
+  tracks: TrackRequest[] = [];
+  trackData?: Map<string, TrackData>;
   readonly options: CompOptions;
   readonly build: BuildFn;
   site?: string;
@@ -734,6 +738,23 @@ export class CompBuilder {
     const t: SoundTrack = { ...opts, src, name, start: this.t(opts.start ?? 0) + this.now, gain: toGain(opts.volume) };
     this.comp.sounds.push(t);
     return t;
+  }
+
+  /**
+   * Track features in a video (video pixels). Returns a Tracker: follow(plate) to attach layers,
+   * stabilize(plate) to lock the shot, at()/angle()/scale() for custom expressions.
+   */
+  track(src: string, o: TrackOptions = {}) {
+    const points = o.points ?? (o.point ? [o.point] : null);
+    if (!points?.length || points.some((p) => !Array.isArray(p) || p.length < 2 || !p.every(Number.isFinite)))
+      throw new KinesisError('E_TRACK', 'track() needs point: [x, y] or points: [[x, y], …] in video pixels', { site: captureSite(), hint: "c.track('clip.mp4', { point: [640, 360] })" });
+    const req: TrackRequest = {
+      src, points, size: o.size ?? 31, search: o.search ?? 40, startAt: o.startAt ?? 0,
+      duration: o.duration ?? this.comp.duration / this.comp.fps, fps: this.comp.fps, key: '',
+    };
+    req.key = JSON.stringify([req.src, req.points, req.size, req.search, req.startAt, req.duration, req.fps]);
+    if (!this.comp.tracks.some((t) => t.key === req.key)) this.comp.tracks.push(req);
+    return new Tracker(this.comp, req);
   }
 
   /** Burned-in captions from cues (parseSubtitles(srt) or a transcript). */

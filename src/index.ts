@@ -28,6 +28,8 @@ export type { TextAnimator, TextAnimProps, RangeSelector, StaggerSelector } from
 export { overshoot, anticipate, followThrough, tween, inOut, pulse, scaleTime, addTime } from './core/motion.ts';
 export { speedRamp, bpmGrid, everyNth, parseSubtitles, chunkCues } from './core/edit.ts';
 export type { Cue, RampKey } from './core/edit.ts';
+export { Tracker } from './core/tracking.ts';
+export type { TrackOptions, TrackData } from './core/tracking.ts';
 export { TRANSITIONS } from './core/timeline.ts';
 export type { Clip, SequenceOptions, SoundOptions, CaptionOptions, TransitionName } from './core/timeline.ts';
 export { KinesisError } from './core/errors.ts';
