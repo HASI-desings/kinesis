@@ -154,7 +154,7 @@ export function lineChart(c: any, o: ChartBase & { labels?: string[]; series?: {
       opacity: key([[k.s(t0), 0], [k.s(t0 + 0.1), 1], ...fadeOut] as any) });
     const last = s.values[n - 1];
     const ly = f.y1 + Y(last);
-    layers[`end${si}`] = c.text(s.name, body(k, 24 * k.u, { name: `end ${s.name}`, anchor: 'left', position: [f.x1 + 24 * k.u, ly - 16 * k.u], color: k.P.muted, fit: [(k.narrow ? 200 : 170) * k.u, Math.max(30 * k.u, k.minText * 1.25)],
+    layers[`end${si}`] = c.text(s.name, body(k, 24 * k.u, { name: `end ${s.name}`, anchor: 'left', position: [f.x1 + 24 * k.u, ly - 16 * k.u], color: k.P.muted, fit: [(k.narrow ? 200 : 240) * k.u, Math.max(30 * k.u, k.minText * 1.25)],
       opacity: key([[k.s(t1 - 0.2), 0], [k.s(t1 + 0.3), 1, 'easeOutCubic'], ...fadeOut] as any) }));
     layers[`endValue${si}`] = c.text(counting(k, o, last, t0 / (o.speed ?? 1), t1 / (o.speed ?? 1), 'easeInOutCubic'), {
       name: `endValue ${s.name}`, font: k.fonts.text, weight: 700, size: Math.max(34 * k.u, k.minText), color: k.P.text, features: ['tnum'], anchor: 'left', position: [f.x1 + 24 * k.u, ly + 18 * k.u],

@@ -445,7 +445,7 @@ export class Compositor {
       case 'text': return rasterText(c, s);
       case 'image': return rasterImage(this.assets.image(c.src), c, s);
       case 'svg': return rasterImage(this.assets.svg(c.src ?? c.markup), c, s, true);
-      case 'video': return rasterImage(this.assets.video(c.src, c.time), c, s);
+      case 'video': return rasterImage(this.assets.video(c.src, c.time, c.loop), c, s);
       case 'particles': return rasterParticles(c, s);
       default: return rasterSolid({ color: '#00000000', width: 1, height: 1 }, false, s);
     }

@@ -183,8 +183,23 @@ void main(){
 }`;
 
 // background removal for plain / studio backdrops: compare each pixel with colours sampled along the border
+/** 40 border samples of the *content* (not the transparent letterbox around a contained image):
+ *  each texel marches inward from a point on the frame edge until it meets opaque pixels. */
+const FS_BORDER = HDR + `
+void main(){
+  float t = v_uv.x * 4.0; float k = floor(t); float f = fract(t);
+  vec2 uv = k < 1.0 ? vec2(f, 0.004) : k < 2.0 ? vec2(0.996, f) : k < 3.0 ? vec2(1.0 - f, 0.996) : vec2(0.004, 1.0 - f);
+  vec2 dir = normalize(vec2(0.5) - uv);
+  vec4 hit = vec4(0.0);
+  for (int i = 0; i < 48; i++) {
+    vec4 s = texture(u_tex, uv + dir * float(i) * 0.0104);
+    if (s.a > 0.6) { hit = vec4(s.rgb / s.a, 1.0); break; }
+  }
+  o = hit;
+}`;
+
 const FS_REMOVEBG = HDR + `
-uniform float u_tol; uniform float u_soft; uniform vec4 u_key; uniform int u_useKey;
+uniform float u_tol; uniform float u_soft; uniform vec4 u_key; uniform int u_useKey; uniform sampler2D u_border;
 vec3 lab(vec3 c){ // cheap perceptual-ish space: luma + opponent chroma
   float L = luma(c); return vec3(L, (c.r - c.g) * 0.9, (c.r + c.g - 2.0 * c.b) * 0.45);
 }
@@ -193,9 +208,8 @@ void main(){
   float dmin = 1e9;
   if (u_useKey == 1) dmin = distance(p, lab(u_key.rgb));
   else for (int i = 0; i < 40; i++) {
-    float t = (float(i) + 0.5) / 10.0; float k = floor(t); float f = fract(t);
-    vec2 uv = k < 1.0 ? vec2(f, 0.01) : k < 2.0 ? vec2(0.99, f) : k < 3.0 ? vec2(1.0 - f, 0.99) : vec2(0.01, 1.0 - f);
-    dmin = min(dmin, distance(p, lab(unpre(texture(u_tex, uv)).rgb)));
+    vec4 b = texture(u_border, vec2((float(i) + 0.5) / 40.0, 0.5));
+    if (b.a > 0.5) dmin = min(dmin, distance(p, lab(b.rgb)));
   }
   float a = smoothstep(u_tol, u_tol + u_soft, dmin);
   o = c * a;
@@ -306,7 +320,10 @@ export const layerStyles: Record<string, ExtraFx> = {
   removeBackground: {
     apply(e, src, p, c) {
       const k = p.color ? col4(p.color, '#fff') : [0, 0, 0, 0];
-      let out = e.one(src, 'removebg', FS_REMOVEBG, { u_tol: p.tolerance ?? 0.08, u_soft: p.softness ?? 0.06, u_key: k, u_useKey: p.color ? 1 : 0 });
+      const border = e.gl.target(40, 1, true);
+      if (!p.color) e.gl.pass('removebg-border', FS_BORDER, { u_tex: src, u_size: [src.w, src.h] }, border);
+      let out = e.one(src, 'removebg', FS_REMOVEBG, { u_tol: p.tolerance ?? 0.08, u_soft: p.softness ?? 0.06, u_key: k, u_useKey: p.color ? 1 : 0, u_border: border });
+      e.gl.release(border);
       if (p.refine !== false) {
         // tidy the matte edge: a small blur + re-threshold removes speckle and halo
         const b = e.blur(out, 1.2 * c.s);

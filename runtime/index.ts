@@ -68,8 +68,9 @@ export function boot(sceneModule: any) {
     image: (src) => images.get(src),
     svg: (key) => svgs.get(key),
     extra: (kind, key) => cfg.extras?.[`${kind}:${key}`],
-    video: (src, time) => {
+    video: (src, time, loop) => {
       const v = cfg.videos[src];
+      if (v && loop) time = time % (v.frames / v.fps);
       if (!v) return undefined;
       return videoFrames.get(`${src}#${videoIndex(v, time)}`);
     },

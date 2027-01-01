@@ -6,19 +6,33 @@ import type { ExtraFx } from './index.ts';
 import { HDR } from '../glsl.ts';
 import { parseColor } from '../../src/core/color.ts';
 
+/**
+ * Colour-difference keyer (the principle behind Keylight/Primatte-style keys):
+ *   screen = (C[dom] − max(other channels)) / (K[dom] − max(K others))
+ * i.e. how much this pixel's dominant screen channel exceeds the rest, relative to the screen colour
+ * itself. Darks, neutrals and off-hue colours score ≤ 0 and stay solid; soft edges (hair, motion
+ * blur) get proportional alpha. A hue gate keeps strongly different hues that happen to share the
+ * dominant channel (e.g. cyan on green) from leaking.
+ */
 const FS_CHROMA = HDR + `
 uniform vec3 u_key; uniform float u_tol; uniform float u_soft; uniform float u_spill; uniform int u_view;
 vec2 cbcr(vec3 c){ return vec2(-0.1687 * c.r - 0.3313 * c.g + 0.5 * c.b, 0.5 * c.r - 0.4187 * c.g - 0.0813 * c.b); }
 void main(){
   vec4 c = texture(u_tex, v_uv); vec4 u = unpre(c);
-  float d = distance(cbcr(u.rgb), cbcr(u_key));
-  float m = smoothstep(u_tol, u_tol + u_soft, d);
-  // spill: pull the key hue out of what remains (green/blue fringes on hair and edges)
   vec3 rgb = u.rgb;
-  vec3 kn = u_key / max(max(u_key.r, max(u_key.g, u_key.b)), 1e-4);
-  int dom = kn.g >= kn.r && kn.g >= kn.b ? 1 : (kn.b >= kn.r ? 2 : 0);
+  int dom = u_key.g >= u_key.r && u_key.g >= u_key.b ? 1 : (u_key.b >= u_key.r ? 2 : 0);
+  float kOther = dom == 1 ? max(u_key.r, u_key.b) : dom == 2 ? max(u_key.r, u_key.g) : max(u_key.g, u_key.b);
+  float cOther = dom == 1 ? max(rgb.r, rgb.b) : dom == 2 ? max(rgb.r, rgb.g) : max(rgb.g, rgb.b);
+  float screen = (rgb[dom] - cOther) / max(u_key[dom] - kOther, 1e-3);
+  // hue gate: direction of chroma vs the screen's (1 = same hue)
+  vec2 pc = cbcr(rgb), kc = cbcr(u_key);
+  float hue = dot(pc, kc) / max(length(pc) * length(kc), 1e-5);
+  screen *= smoothstep(0.55, 0.85, hue);
+  float hi = 1.0 - u_tol, lo = hi - max(0.06, u_soft * 3.0);
+  float m = 1.0 - smoothstep(lo, hi, screen);
+  // spill: pull the key hue out of what remains (green/blue fringes on hair and edges)
   float others = dom == 1 ? (rgb.r + rgb.b) * 0.5 : dom == 2 ? (rgb.r + rgb.g) * 0.5 : (rgb.g + rgb.b) * 0.5;
-  float ex = max(0.0, rgb[dom] - others);
+  float ex = max(0.0, rgb[dom] - max(others, cOther * 0.9));
   rgb[dom] -= ex * u_spill;
   rgb += vec3(ex * u_spill * 0.3); // keep luminance after removing the cast
   float a = u.a * m;
