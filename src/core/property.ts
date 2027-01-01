@@ -79,7 +79,12 @@ export interface AudioQuery {
   amp(frame: number, band?: 'all' | 'bass' | 'mid' | 'high'): number;
   /** 0..1 pulse that spikes on each detected beat and decays */
   beatPulse(frame: number, decaySeconds?: number): number;
+  /** beat frames */
   beats: number[];
+  /** beat times in seconds (use for fx hits: cameraShake({ hits: music.beatTimes })) */
+  beatTimes: number[];
+  /** index of the most recent beat at a frame (-1 before the first) — drive beat-cut edits */
+  beatIndex(frame: number): number;
   onsets: number[];
   bpm: number;
 }

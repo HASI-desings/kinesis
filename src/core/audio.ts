@@ -44,6 +44,12 @@ export function makeAudioQuery(d: AudioData): AudioQuery {
       return Math.exp(-dt / Math.max(1e-3, decay));
     },
     beats: d.beats,
+    beatTimes: d.beats.map((f) => f / d.fps),
+    beatIndex: (f) => {
+      let lo = 0, hi = d.beats.length - 1, k = -1;
+      while (lo <= hi) { const m = (lo + hi) >> 1; if (d.beats[m] <= f) { k = m; lo = m + 1; } else hi = m - 1; }
+      return k;
+    },
     onsets: d.onsets,
     bpm: d.bpm,
   };

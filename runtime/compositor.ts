@@ -127,6 +127,8 @@ export interface LayerRecord {
   fontSize?: number;
   color?: string;
   font?: string;
+  /** outline colour when the stroke is thick enough to carry legibility on its own (≥6% of size) */
+  outline?: string;
   position: number[];
   scale: number[];
   rotation: number;
@@ -544,6 +546,7 @@ in vec2 a_pos; out vec2 v_uv; void main(){ v_uv = vec2(a_pos.x, 1.0 - a_pos.y); 
       id: l.id, name: l.name, type: l.type, bounds, opacity: round2(l.transform.opacity), visible: drawn && l.visible, threeD: l.threeD, blend: l.blend,
       parent: l.parent, isMatte: l.isMatte, tags: l.tags, site: l.site,
       text: r.meta?.text, fontSize: r.meta?.fontSize ? round2(r.meta.fontSize * wscale) : undefined, color: r.meta?.color, font: r.meta?.font,
+      outline: l.type === 'text' && typeof l.content?.stroke === 'string' && (l.content?.strokeWidth ?? 0) >= 0.06 * (l.content?.size ?? 1e9) ? l.content.stroke : undefined,
       position: l.transform.position.map(round2), scale: l.transform.scale.map(round2), rotation: round2(l.transform.rotation), anchor: l.transform.anchor,
       effects: l.effects.map((e) => e.type),
     });

@@ -17,6 +17,8 @@ import type { Path } from './path.ts';
 import type { EffectSpec } from './effects.ts';
 import type { ShapeItem } from './shapes.ts';
 import type { TextAnimator } from './text.ts';
+import { sequence as buildSequence, captions as buildCaptions, toGain, type Clip, type SequenceOptions, type SoundOptions, type SoundTrack, type CaptionOptions } from './timeline.ts';
+import type { Cue } from './edit.ts';
 
 // ------------------------------------------------------------------ public option types
 export type Vec = number[];
@@ -95,7 +97,7 @@ export interface Gradient {
 export interface SolidOptions extends LayerOptions { color?: Prop<string>; width?: number; height?: number }
 export interface ShapeLayerOptions extends LayerOptions { shapes: ShapeItem[] }
 export interface ImageOptions extends LayerOptions { width?: number; height?: number; fit?: 'contain' | 'cover' | 'fill' | 'none' }
-export interface VideoOptions extends ImageOptions { startAt?: TimeLike; rate?: number; loop?: boolean }
+export interface VideoOptions extends ImageOptions { startAt?: TimeLike; rate?: number; loop?: boolean; /** source seconds as a function of layer time (key() or speedRamp()) */ timeRemap?: Prop<number> }
 export interface SvgOptions extends ImageOptions {}
 export interface AdjustmentOptions extends LayerOptions { effects: EffectSpec[] }
 export interface PrecompOptions extends LayerOptions {
@@ -341,6 +343,8 @@ export class Comp {
   fonts: FontRequest[] = [];
   audioSrc?: string;
   audioQuery?: AudioQuery;
+  /** extra sound tracks mixed at render time (c.sound) */
+  sounds: SoundTrack[] = [];
   readonly options: CompOptions;
   readonly build: BuildFn;
   site?: string;
@@ -581,7 +585,8 @@ export class Comp {
         return { src: p.src, markup: p.markup, width: p.width, height: p.height, fit: p.fit ?? 'none' };
       case 'video': {
         const startAt = p.startAt != null ? toFrames(p.startAt, { fps: this.fps }) : 0;
-        return { src: p.src, width: p.width, height: p.height, fit: p.fit ?? 'none', time: Math.max(0, (localFrame * (p.rate ?? 1) + startAt) / this.fps), loop: !!p.loop };
+        const time = p.timeRemap != null ? (evalProp(p.timeRemap, this.ctxFor(l, frame, 'timeRemap')) as number) : (localFrame * (p.rate ?? 1) + startAt) / this.fps;
+        return { src: p.src, width: p.width, height: p.height, fit: p.fit ?? 'none', time: Math.max(0, time), loop: !!p.loop };
       }
       case 'adjustment':
         return { width: this.width, height: this.height };
@@ -715,8 +720,24 @@ export class CompBuilder {
       get beats() { return q().beats; },
       get onsets() { return q().onsets; },
       get bpm() { return q().bpm; },
+      get beatTimes() { return q().beatTimes; },
+      beatIndex: (f) => q().beatIndex(f),
     };
   }
+
+  /** Place clips back to back with transitions ('crossfade','dip','flash','whip','zoom','slide','glitch','blur','spin'). */
+  sequence(clips: Clip[], opts: SequenceOptions = {}) { return buildSequence(this, clips, opts); }
+
+  /** Add a sound track (music, SFX, voice-over). Mixed at render; duckUnder lowers it under other tracks. */
+  sound(src: string, opts: SoundOptions = {}) {
+    const name = opts.name ?? src.split('/').pop()!.replace(/\.[^.]+$/, '');
+    const t: SoundTrack = { ...opts, src, name, start: this.t(opts.start ?? 0) + this.now, gain: toGain(opts.volume) };
+    this.comp.sounds.push(t);
+    return t;
+  }
+
+  /** Burned-in captions from cues (parseSubtitles(srt) or a transcript). */
+  captions(cues: Cue[], opts: CaptionOptions = {}) { return buildCaptions(this, cues, opts); }
 
   layer(name: string): Layer {
     const l = this.comp.layerByName(name);

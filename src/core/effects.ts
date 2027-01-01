@@ -121,13 +121,13 @@ export const fx = {
   /** Full-frame move/scale/rotate (edges mirror). Use on an adjustment layer for camera moves. */
   transform: mk<{ position?: V; scale?: N; rotation?: N; anchor?: V; edges?: 'mirror' | 'clamp' | 'transparent'; motionBlur?: N }>('transform'),
   /** Handheld / impact shake. hits: seconds (e.g. music.beats) that kick it. */
-  cameraShake: mk<{ amount?: N; hitAmount?: number; hits?: number[]; decay?: number; frequency?: number; rotation?: number; seed?: number; motionBlur?: number }>('cameraShake'),
+  cameraShake: mk<{ amount?: N; hitAmount?: number; hits?: Prop<number[]>; decay?: number; frequency?: number; rotation?: number; seed?: number; motionBlur?: number }>('cameraShake'),
   /** Zoom punch on hits (beat zooms). */
-  zoomPunch: mk<{ hits: number[]; amount?: number; decay?: number; rotation?: number; motionBlur?: number }>('zoomPunch'),
+  zoomPunch: mk<{ hits: Prop<number[]>; amount?: number; decay?: number; rotation?: number; motionBlur?: number }>('zoomPunch'),
   /** Flash frames on hits. */
-  flash: mk<{ hits: number[]; color?: string; decay?: number; intensity?: number }>('flash'),
+  flash: mk<{ hits: Prop<number[]>; color?: string; decay?: number; intensity?: number }>('flash'),
   /** RGB split, optionally kicked by hits and jittered. */
-  rgbSplit: mk<{ amount?: N; angle?: N; jitter?: number; hits?: number[]; hitAmount?: number; decay?: number }>('rgbSplit'),
+  rgbSplit: mk<{ amount?: N; angle?: N; jitter?: number; hits?: Prop<number[]>; hitAmount?: number; decay?: number }>('rgbSplit'),
   vhs: mk<{ amount?: N; noise?: N; tracking?: N; bleed?: N; scanlines?: N }>('vhs'),
   /** Datamosh-style stuck, smeared macroblocks. */
   datamosh: mk<{ amount?: N; blockSize?: N; distance?: N; fps?: number; seed?: number }>('datamosh'),

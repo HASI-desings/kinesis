@@ -9,6 +9,7 @@ import { dirname, extname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Session, ensureFfmpeg, type SessionOptions } from './session.ts';
 import { encodePNG } from './png.ts';
+import { mixAudio } from './mix.ts';
 import { KinesisError } from '../src/core/errors.ts';
 import { toFrames } from '../src/core/time.ts';
 
@@ -87,7 +88,7 @@ export async function renderVideo(file: string, o: RenderVideoOptions) {
     const out = resolve(o.out);
     mkdirSync(codec === 'png' && !out.includes('%') ? out : dirname(out), { recursive: true });
     const rawIn = ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', String(outFps), '-i', '-'];
-    const audio = s.comp.audioSrc ? resolve(s.dir, s.comp.audioSrc) : null;
+    const audio = codec !== 'gif' && codec !== 'png' ? mixAudio(s.comp, s.dir) : null;
     const durSec = frames.length / outFps;
     const audioArgs = (inputIdx: number) => audio && codec !== 'gif' && codec !== 'png'
       ? ['-map', '0:v', '-map', `${inputIdx}:a`, '-c:a', codec === 'webm' ? 'libopus' : codec === 'prores' ? 'pcm_s16le' : 'aac', '-b:a', '256k', '-t', String(durSec)]

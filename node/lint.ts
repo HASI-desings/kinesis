@@ -258,7 +258,8 @@ async function renderedChecks(s: Session): Promise<Issue[]> {
     }
     if (!cols.length) continue;
     const fg = parseColor(rec.color);
-    const ratios = cols.map((cc) => contrastRatio([fg[0], fg[1], fg[2], 1], [cc[0], cc[1], cc[2], 1])).sort((a, z) => a - z);
+    // a thick outline separates the fill from any background: judge the fill against the outline instead
+    const ratios = rec.outline ? [contrastRatio([fg[0], fg[1], fg[2], 1], parseColor(rec.outline))] : cols.map((cc) => contrastRatio([fg[0], fg[1], fg[2], 1], [cc[0], cc[1], cc[2], 1])).sort((a, z) => a - z);
     const worst = ratios[Math.floor(ratios.length * 0.1)]; // 10th percentile: the busiest part of the background
     const large = (rec.fontSize ?? 0) >= 0.045 * Math.min(W, H);
     const need = large ? 3 : 4.5;

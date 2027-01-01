@@ -191,6 +191,7 @@ const aePresets = {
 const aliases = {
   expoIn: penner.easeInExpo, backOut: penner.easeOutBack, backIn: penner.easeInBack, backInOut: penner.easeInOutBack,
   sineInOut: penner.easeInOutSine, circOut: penner.easeOutCirc, elasticOut: penner.easeOutElastic, bounceOut: penner.easeOutBounce,
+  easeIn: penner.easeInCubic, easeOut: penner.easeOutCubic, easeInOut: penner.easeInOutCubic,
 };
 export const easings = { ...penner, ...aePresets, hold, ...aliases } as const;
 export type EaseName = keyof typeof easings;
