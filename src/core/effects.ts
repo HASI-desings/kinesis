@@ -63,7 +63,93 @@ export const fx = {
   linearWipe: mk<{ completion?: N; angle?: N; feather?: N }>('linearWipe'),
   /** Radial (clock) wipe transition: completion 0..1 */
   radialWipe: mk<{ completion?: N; startAngle?: N; center?: V; feather?: N }>('radialWipe'),
+  // ── studio looks ──────────────────────────────────────────────────────────
+  /** Multi-octave lens bloom with a soft knee (more natural than glow). mode 'screen' | 'add' */
+  bloom: mk<{ threshold?: N; knee?: N; radius?: N; intensity?: N; color?: C; mode?: 'screen' | 'add' }>('bloom'),
+  /** Horizontal anamorphic lens streaks from highlights. */
+  anamorphicStreaks: mk<{ threshold?: N; length?: N; intensity?: N; color?: C }>('anamorphicStreaks'),
+  /** Film halation: red glow bleeding off bright edges. */
+  halation: mk<{ threshold?: N; radius?: N; intensity?: N; color?: C }>('halation'),
+  /** Procedural lens flare: core, starburst, streak, halo, ghost chain. position in layer px (animate it!). */
+  lensFlare: mk<{ position?: V; brightness?: N; color?: C; ghosts?: number; streak?: N; starburst?: N; halo?: N; chroma?: N; seed?: number }>('lensFlare'),
+  /** Organic film light leaks drifting in from an edge. */
+  lightLeak: mk<{ intensity?: N; colors?: string[]; speed?: N; scale?: N; seed?: number; side?: 'left' | 'right' | 'top' | 'bottom' | 'none' }>('lightLeak'),
+  /** Colour grade: look presets (tealOrange, blockbuster, film, kodak, bleachBypass, noir, warm, cool, pastel, matrix, crossProcess, vintage, moody) + lift/gamma/gain, WB, split toning. */
+  colorGrade: mk<{ look?: string; amount?: N; temperature?: N; tint?: N; lift?: Prop<number[]> | N; gamma?: Prop<number[]> | N; gain?: Prop<number[]> | N; contrast?: N; pivot?: N; saturation?: N; vibrance?: N; shadows?: C; highlights?: C; split?: N; balance?: N; fade?: N }>('colorGrade'),
+  /** Apply a .cube 3D LUT (path relative to the scene). */
+  lut: mk<{ src: string; amount?: N }>('lut'),
+  // ── distortion ────────────────────────────────────────────────────────────
+  /** Water ripples (continuous) or a one-shot shockwave ring (shockwave: true, start). */
+  ripple: mk<{ center?: V; amplitude?: N; wavelength?: N; speed?: N; decay?: N; shockwave?: boolean; start?: number; life?: number; width?: N }>('ripple'),
+  twirl: mk<{ center?: V; angle?: N; radius?: N }>('twirl'),
+  /** Bulge (amount > 0) or pinch (amount < 0), -0.95..0.95. */
+  bulge: mk<{ center?: V; radius?: N; amount?: N }>('bulge'),
+  /** Barrel (amount < 0) or pincushion (> 0) with chromatic fringe. */
+  lensDistortion: mk<{ amount?: N; zoom?: N; fringe?: N }>('lensDistortion'),
+  /** Displace by an image map (path relative to the scene). channel 'luma'|'r'|'g'|'b'|'rg' */
+  displacementMap: mk<{ src: string; amount?: N | Prop<Vec>; channel?: 'luma' | 'r' | 'g' | 'b' | 'rg'; tile?: boolean }>('displacementMap'),
+  /** Mesh warp: grid[row][col] = [dx, dy] px offsets (animate with key()). */
+  meshWarp: mk<{ grid: Prop<number[][][]> }>('meshWarp'),
+  /** Puppet pins (AE Puppet tool): rigid as-possible deformation. pins: [{ from:[x,y], to: key(...) }] up to 16. */
+  puppet: mk<{ pins: { from: Vec; to: Prop<Vec> }[]; stiffness?: N }>('puppet'),
+  // ── keying ────────────────────────────────────────────────────────────────
+  /** Green/blue screen key with spill suppression and choke. view: 'matte' to check the key. */
+  chromaKey: mk<{ color?: C; tolerance?: N; softness?: N; spill?: N; choke?: N; view?: 'final' | 'matte' }>('chromaKey'),
+  lumaKey: mk<{ threshold?: N; softness?: N; keyOut?: 'dark' | 'bright' }>('lumaKey'),
+  /** Shrink (amount > 0) or spread (< 0) an alpha edge. */
+  choke: mk<{ amount?: N }>('choke'),
+  // ── layer styles (Photoshop) ─────────────────────────────────────────────
+  stroke: mk<{ size?: N; color?: C; position?: 'outside' | 'inside' | 'center'; opacity?: N }>('stroke'),
+  outerGlow: mk<{ size?: N; color?: C; spread?: N; opacity?: N }>('outerGlow'),
+  innerGlow: mk<{ size?: N; color?: C; spread?: N; opacity?: N }>('innerGlow'),
+  innerShadow: mk<{ size?: N; distance?: N; angle?: N; color?: C; opacity?: N }>('innerShadow'),
+  /** Bevel & Emboss. style 'smooth' | 'emboss' | 'chisel'; angle/altitude like Photoshop. */
+  bevel: mk<{ size?: N; depth?: N; angle?: N; altitude?: N; soften?: N; style?: 'smooth' | 'emboss' | 'chisel'; highlight?: C; highlightOpacity?: N; shadow?: C; shadowOpacity?: N }>('bevel'),
+  gradientOverlay: mk<{ colors?: string[]; angle?: N; type?: 'linear' | 'radial'; opacity?: N }>('gradientOverlay'),
+  // ── retouching ───────────────────────────────────────────────────────────
+  /** Local exposure: regions [{ center, radius, amount }] — amount > 0 dodges (stops), < 0 burns. */
+  dodgeBurn: mk<{ regions: { center: Vec; radius?: number; amount?: number }[] }>('dodgeBurn'),
+  /** Clone stamp / healing brush: copy a patch from → to (heal matches colour). */
+  clone: mk<{ from: V; to: V; radius?: N; feather?: N; heal?: boolean }>('clone'),
+  /** Tilt-shift: sharp band, blurred outside. */
+  tiltShift: mk<{ center?: V; angle?: N; width?: N; feather?: N; blur?: N }>('tiltShift'),
+  /** Radial focus: sharp centre, blurred outside. */
+  focusBlur: mk<{ center?: V; radius?: N; feather?: N; blur?: N }>('focusBlur'),
+  /** Cut out subjects on plain/studio backgrounds (samples the border), or key a given colour. */
+  removeBackground: mk<{ tolerance?: N; softness?: N; color?: C; refine?: boolean }>('removeBackground'),
+  // ── edit styles ──────────────────────────────────────────────────────────
+  /** Full-frame move/scale/rotate (edges mirror). Use on an adjustment layer for camera moves. */
+  transform: mk<{ position?: V; scale?: N; rotation?: N; anchor?: V; edges?: 'mirror' | 'clamp' | 'transparent'; motionBlur?: N }>('transform'),
+  /** Handheld / impact shake. hits: seconds (e.g. music.beats) that kick it. */
+  cameraShake: mk<{ amount?: N; hitAmount?: number; hits?: number[]; decay?: number; frequency?: number; rotation?: number; seed?: number; motionBlur?: number }>('cameraShake'),
+  /** Zoom punch on hits (beat zooms). */
+  zoomPunch: mk<{ hits: number[]; amount?: number; decay?: number; rotation?: number; motionBlur?: number }>('zoomPunch'),
+  /** Flash frames on hits. */
+  flash: mk<{ hits: number[]; color?: string; decay?: number; intensity?: number }>('flash'),
+  /** RGB split, optionally kicked by hits and jittered. */
+  rgbSplit: mk<{ amount?: N; angle?: N; jitter?: number; hits?: number[]; hitAmount?: number; decay?: number }>('rgbSplit'),
+  vhs: mk<{ amount?: N; noise?: N; tracking?: N; bleed?: N; scanlines?: N }>('vhs'),
+  /** Datamosh-style stuck, smeared macroblocks. */
+  datamosh: mk<{ amount?: N; blockSize?: N; distance?: N; fps?: number; seed?: number }>('datamosh'),
+  /** Anime speed lines radiating around a centre. */
+  speedLines: mk<{ center?: V; count?: number; inner?: N; thickness?: N; color?: C; opacity?: N; fps?: number; seed?: number }>('speedLines'),
+  /** Comic / print halftone. mode 'mono' | 'color' (CMY screens). */
+  halftone: mk<{ size?: N; angle?: N; mode?: 'mono' | 'color'; ink?: C; paper?: C }>('halftone'),
+  posterize: mk<{ levels?: N }>('posterize'),
+  scanlines: mk<{ count?: N; intensity?: N; roll?: number }>('scanlines'),
+  kaleidoscope: mk<{ center?: V; segments?: N; angle?: N }>('kaleidoscope'),
+  mirror: mk<{ axis?: 'x' | 'y' | 'both' }>('mirror'),
+  // ── simulation ───────────────────────────────────────────────────────────
+  /** Fire rising from the layer's shape (text, logo, a line). */
+  fire: mk<{ height?: N; turbulence?: N; intensity?: N; speed?: N; scale?: N; colors?: string[]; seed?: number; keepSource?: boolean }>('fire'),
+  /** Smoke rising from the layer's shape. */
+  smoke: mk<{ height?: N; turbulence?: N; density?: N; speed?: N; scale?: N; color?: C; seed?: number; keepSource?: boolean }>('smoke'),
+  /** Metaball liquid: nearby shapes melt together. */
+  gooey: mk<{ radius?: N; threshold?: N; sharpness?: N }>('gooey'),
+  /** Animated pool caustics light. */
+  caustics: mk<{ scale?: N; intensity?: N; speed?: N; color?: C; onlyOnLayer?: boolean }>('caustics'),
 };
+
 
 export type EffectName = keyof typeof fx;
 export const EFFECT_NAMES = Object.keys(fx) as EffectName[];

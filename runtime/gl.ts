@@ -149,6 +149,23 @@ export class GL {
     return t;
   }
 
+  /** Upload raw RGBA data (Float32 → RGBA16F, Uint8 → RGBA8), e.g. LUT strips or warp grids. */
+  data(w: number, h: number, arr: Float32Array | Uint8Array, nearest = false): Tex {
+    const gl = this.gl;
+    const tex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    if (arr instanceof Float32Array) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, arr);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, arr);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    this.params();
+    if (nearest) {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    }
+    return { tex, w, h, float: arr instanceof Float32Array };
+  }
+
   /** Get a render target from the pool (cleared to transparent). */
   target(w: number, h: number, float = true): Tex {
     w = Math.max(1, Math.ceil(w));

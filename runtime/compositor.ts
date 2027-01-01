@@ -399,7 +399,7 @@ export class Compositor {
         rect = [pr[0], pr[1], pt.w / ts, pt.h / ts];
       }
       for (const e of fxs) {
-        const out = this.fx.apply(tex, e.type, e.params ?? {}, { s: tex.w / rect[2], rect, frame: l.localFrame, fps: (comp as any).fps });
+        const out = this.fx.apply(tex, e.type, e.params ?? {}, { s: tex.w / rect[2], rect, frame: l.localFrame, fps: (comp as any).fps, assets: this.assets });
         if (owned) g.release(tex);
         tex = out;
         owned = true;
@@ -482,7 +482,7 @@ in vec2 a_pos; out vec2 v_uv; void main(){ v_uv = a_pos; gl_Position = vec4(a_po
     let cur = accum;
     let owned = false;
     for (const e of l.effects) {
-      const out = this.fx.apply(cur, e.type, e.params ?? {}, { s: opts.scale, rect: [0, 0, tree.width, tree.height], frame: l.localFrame, fps: tree.fps });
+      const out = this.fx.apply(cur, e.type, e.params ?? {}, { s: opts.scale, rect: [0, 0, tree.width, tree.height], frame: l.localFrame, fps: tree.fps, assets: this.assets });
       if (owned) g.release(cur);
       cur = out;
       owned = true;

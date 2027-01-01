@@ -2,9 +2,10 @@
  * A render session = scene loaded in Node + assets prepared + a local HTTP server + N browser pages.
  * Every CLI command (still, contact, inspect, lint, render, preview) is built on this.
  */
+import { parseCube } from './lut.ts';
 import http from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readdirSync, statSync, readFileSync } from 'node:fs';
 import { join, resolve, extname } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { chromium, type Browser, type Page } from 'playwright';
@@ -145,6 +146,20 @@ export class Session {
         else assets[src] = this.register(abs);
       }
     }
+    // effect-referenced files: image maps are served like images; LUTs are parsed here into data
+    const extras: Record<string, any> = {};
+    for (const c of allComps(this.comp)) {
+      for (const l of c.layers) {
+        for (const e of (l.props as any).effects ?? []) {
+          const src = e.params?.src;
+          if (typeof src !== 'string') continue;
+          const abs = resolve(this.dir, src);
+          if (!/^https?:/.test(src) && !existsSync(abs)) throw new KinesisError('E_ASSET', `Missing file "${src}" for fx.${e.type} (resolved to ${abs})`, { site: l.site, hint: 'Effect file paths are relative to the scene file.' });
+          if (e.type === 'lut') extras['lut:' + src] ??= parseCube(readFileSync(abs, 'utf8'), src);
+          else if (!assets[src]) assets[src] = /^https?:/.test(src) ? await this.fetchRemote(src) : this.register(abs);
+        }
+      }
+    }
     const fonts: BootConfig['fonts'] = [];
     for (const [family, r] of fontRequests(this.comp)) {
       const faces = await resolveFont(family, [...r.weights], r.italic, r.src, this.dir);
@@ -158,7 +173,7 @@ export class Session {
     }
     this.config = {
       format: this.opts.format, width: this.opts.width, height: this.opts.height,
-      scale: this.opts.scale ?? 1, assets, fonts, videos, audio: this.audio,
+      scale: this.opts.scale ?? 1, assets, fonts, videos, audio: this.audio, extras,
       transparent: this.opts.transparent ?? this.comp.background == null, noMotionBlur: this.opts.noMotionBlur, token: this.token,
     };
   }

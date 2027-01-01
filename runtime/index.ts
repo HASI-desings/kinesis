@@ -25,6 +25,8 @@ export interface BootConfig {
   transparent?: boolean;
   noMotionBlur?: boolean;
   token?: string;
+  /** data prepared in Node for effects (parsed LUTs, …), keyed 'kind:src' */
+  extras?: Record<string, any>;
 }
 
 declare global {
@@ -63,6 +65,7 @@ export function boot(sceneModule: any) {
   const assets: Assets = {
     image: (src) => images.get(src),
     svg: (key) => svgs.get(key),
+    extra: (kind, key) => cfg.extras?.[`${kind}:${key}`],
     video: (src, time) => {
       const v = cfg.videos[src];
       if (!v) return undefined;
@@ -103,6 +106,12 @@ export function boot(sceneModule: any) {
             if (!url) throw Object.assign(new Error(`Missing image asset "${l.props.src}"`), { code: 'E_ASSET', site: l.site });
             images.set(l.props.src, undefined as any);
             jobs.push(loadImage(url).then((img) => images.set(l.props.src, img)));
+          }
+          for (const e of (l.props as any).effects ?? []) {
+            const src = (e.params as any)?.src;
+            if (typeof src !== 'string' || e.type === 'lut' || images.has(src) || !cfg.assets[src]) continue;
+            images.set(src, undefined as any);
+            jobs.push(loadImage(cfg.assets[src]).then((img) => images.set(src, img)));
           }
           if (l.type === 'svg') {
             const key = l.props.src ?? l.props.markup;

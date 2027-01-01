@@ -25,6 +25,8 @@ export interface Raster {
 }
 
 export interface Assets {
+  /** Node-prepared effect data (e.g. extra('lut', 'grade.cube')) */
+  extra?(kind: string, key: string): any;
   image(src: string): HTMLImageElement | ImageBitmap | undefined;
   video(src: string, time: number): HTMLImageElement | ImageBitmap | undefined;
   svg(key: string): HTMLImageElement | undefined;
