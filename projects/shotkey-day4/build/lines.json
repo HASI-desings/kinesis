@@ -1,0 +1,115 @@
+[
+ {
+  "id": "day",
+  "text": "Day four. Project four.",
+  "start": 0.4,
+  "end": 1.821
+ },
+ {
+  "id": "guess",
+  "text": "And guess what? I turned my keyboard into a shotgun!",
+  "start": 2.171,
+  "end": 4.834
+ },
+ {
+  "id": "meet",
+  "text": "Hi! Okay, okay, okay. Meet ShotKey.",
+  "start": 5.734,
+  "end": 8.142
+ },
+ {
+  "id": "name",
+  "text": "Shot. Key. ShotKey!",
+  "start": 8.392,
+  "end": 10.615,
+  "parts": [
+   {
+    "text": "Shot.",
+    "start": 8.392,
+    "end": 8.892
+   },
+   {
+    "text": "Key.",
+    "start": 9.212,
+    "end": 9.645
+   },
+   {
+    "text": "ShotKey!",
+    "start": 9.965,
+    "end": 10.615
+   }
+  ]
+ },
+ {
+  "id": "boring",
+  "text": "Because let's be honest. Your keyboard is boring. Tap, tap, tap. Like a sad little woodpecker.",
+  "start": 11.115,
+  "end": 16.007
+ },
+ {
+  "id": "turns",
+  "text": "ShotKey turns every single key you press into a fun sound. On Mac, and Windows!",
+  "start": 17.607,
+  "end": 22.436
+ },
+ {
+  "id": "shotgun",
+  "text": "Sound number one. Shotgun! A twelve gauge blast, on every key.",
+  "start": 22.886,
+  "end": 26.688
+ },
+ {
+  "id": "emails",
+  "text": "Your emails have never been this dramatic.",
+  "start": 26.888,
+  "end": 28.967
+ },
+ {
+  "id": "mech",
+  "text": "Number two. Mechanical! A clicky blue switch, going down, and coming back up. Instant movie hacker.",
+  "start": 30.267,
+  "end": 35.811
+ },
+ {
+  "id": "mag",
+  "text": "Number three. Magnetic. Deep, soft, no click. Basically, a spa day for your fingers.",
+  "start": 36.261,
+  "end": 41.254
+ },
+ {
+  "id": "fast",
+  "text": "Type super fast? The mixer layers every press, so it never distorts.",
+  "start": 41.704,
+  "end": 45.431
+ },
+ {
+  "id": "takes",
+  "text": "And every key gets its own take, so no two shots ever sound the same!",
+  "start": 45.631,
+  "end": 49.416
+ },
+ {
+  "id": "tray",
+  "text": "Close the window, and it keeps going, from your menu bar or tray. Switch it, mute it, quit it. Right there.",
+  "start": 49.866,
+  "end": 55.479
+ },
+ {
+  "id": "privacy",
+  "text": "And relax! It only notices that a key moved. It never saves what you type, and it never touches the internet.",
+  "start": 55.929,
+  "end": 62.017
+ },
+ {
+  "id": "ears",
+  "text": "Your secrets are safe. Your coworkers' ears? Not so much.",
+  "start": 62.317,
+  "end": 65.416
+ },
+ {
+  "id": "cta",
+  "text": "ShotKey. Free, for Mac and Windows. Now go make your keyboard go boom!",
+  "start": 66.316,
+  "end": 70.262
+ }
+]

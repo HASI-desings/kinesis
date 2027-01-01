@@ -56,6 +56,8 @@ export default comp({ width: 1920, height: 1080, fps: 30, duration: '6s', backgr
 | Simulation | `fx.fire, smoke, gooey, caustics`; `c.particles({ ..., floor, bounce })`; `c.physics().body({ shape, ... })` → `position/rotation/visible` props |
 | Footage | `fx.chromaKey / lumaKey / choke`; `c.track(video, { point })` → `.follow(layer)`, `.stabilize(layer)`, `.mask(layer, path)` |
 | Editing | `c.sequence([{ video|image|render, duration, transition }])` (`cut crossfade dip flash whip zoom slide glitch blur spin`), `speedRamp`, `c.sound(src, { volume, duckUnder, fadeOut })`, `c.audio(src).beatTimes`, `c.captions(parseSubtitles(srt), { words: 3, highlight })`, `kinesis transcribe` |
+| Type | any Google Font by name; `stretch: 50…150` uses a variable font's width axis (e.g. Anybody extra-wide display type) |
+| Narration | `kinesis transcribe voice.wav --out words.json` → `c.captions(wordCues(words, { maxWords: 3 }), { highlight })` — karaoke highlight follows the real word timing; `c.sound(music, { duckUnder: ['voice'] })` ducks only while she is actually speaking |
 | Design system | `style(mood)` — luxury tech streetwear playful editorial brutalist minimal neon organic corporate · `brand({ name, colors, fonts, logo })` → pass as `style:` to any preset |
 | Presets | 36 ready-made: logos, lower thirds, titles, kinetic type, transitions, charts, social, backgrounds — `kinesis presets` |
 

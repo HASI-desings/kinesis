@@ -19,7 +19,7 @@ Check:
   lint    <scene> [--json] [--dead 2s]                      layout, contrast, timing, determinism checks
 
 Make:
-  render  <scene> --out final.mp4 [--quality draft|high] [--workers 4] [--format 9:16]
+  render  <scene> --out final.mp4 [--quality draft|high|social] [--loudness -14] [--workers 4] [--format 9:16]
           .mp4 (H.264) · .mov (ProRes 4444 + alpha) · .webm (VP9 + alpha) · .gif · dir/ or %05d.png (PNG sequence)
   preview <scene> [--port 5173]                             live player with scrubber + hot reload
   new     <name> [--preset title-card] [--style luxury]     scaffold a scene file
@@ -119,7 +119,7 @@ export async function main(argv = process.argv.slice(2)) {
         let last = 0;
         const r = await renderVideo(need(), {
           ...sessionOpts(flags), out, quality: flags.quality ?? 'high', fps: flags.fps ? Number(flags.fps) : undefined, from: num(flags.from), to: num(flags.to), codec: flags.codec,
-          crf: flags.crf ? Number(flags.crf) : undefined,
+          crf: flags.crf ? Number(flags.crf) : undefined, loudness: flags.loudness != null ? Number(flags.loudness) : undefined,
           onProgress: json ? undefined : (d, t) => { const p = Math.floor((d / t) * 20); if (p !== last || d === t) { last = p; process.stderr.write(`\r  rendering ${'█'.repeat(p)}${'░'.repeat(20 - p)} ${d}/${t}`); } },
         });
         if (!json) process.stderr.write('\n');

@@ -1,0 +1,10 @@
+# renders and scratch — rebuild with the steps in README.md
+build/*.mp4
+build/*.png
+build/*.wav
+build/*.log
+build/st/
+build/finalmix.json
+# regenerated deterministically by build/audio.mjs
+assets/music.wav
+assets/sfx.wav

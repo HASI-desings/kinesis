@@ -272,16 +272,26 @@ function mctx() {
   return (measureCtx ??= makeCanvas(8, 8).getContext('2d')!);
 }
 
+/** CSS font-stretch keywords (the only form canvas font shorthand accepts) and their % widths */
+const STRETCH: [number, string][] = [[50, 'ultra-condensed'], [62.5, 'extra-condensed'], [75, 'condensed'], [87.5, 'semi-condensed'], [100, ''], [112.5, 'semi-expanded'], [125, 'expanded'], [150, 'extra-expanded'], [200, 'ultra-expanded']];
+export function stretchKeyword(pct: number | undefined) {
+  if (pct == null || pct === 100) return '';
+  let best = STRETCH[0];
+  for (const s of STRETCH) if (Math.abs(s[0] - pct) < Math.abs(best[0] - pct)) best = s;
+  return best[1];
+}
+
 export function fontString(c: any, size: number) {
   const fam = c.font ?? 'Inter';
-  return `${c.italic ? 'italic ' : ''}${c.weight ?? 400} ${size}px "${fam}", "Inter", system-ui, sans-serif`;
+  const st = stretchKeyword(c.stretch);
+  return `${c.italic ? 'italic ' : ''}${c.weight ?? 400} ${st ? st + ' ' : ''}${size}px "${fam}", "Inter", system-ui, sans-serif`;
 }
 
 export function layoutText(c: any): TextLayout {
   let text = String(c.text ?? '');
   if (c.case === 'upper') text = text.toUpperCase();
   else if (c.case === 'lower') text = text.toLowerCase();
-  const key = JSON.stringify([text, c.font, c.weight, c.italic, c.size, c.tracking, c.lineHeight, c.align, c.box, c.fit, c.features]);
+  const key = JSON.stringify([text, c.font, c.weight, c.stretch, c.italic, c.size, c.tracking, c.lineHeight, c.align, c.box, c.fit, c.features]);
   const hit = layoutCache.get(key);
   if (hit) return hit;
   let size = c.size ?? 72;

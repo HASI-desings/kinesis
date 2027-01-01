@@ -61,12 +61,13 @@ export function allComps(c: Comp, out = new Set<Comp>()): Set<Comp> {
 
 /** Gather every font family/weight a scene uses. */
 export function fontRequests(comp: Comp) {
-  const req = new Map<string, { weights: Set<string>; italic: boolean; src?: string }>();
-  const add = (family: string, weight: any, italic = false, src?: string) => {
+  const req = new Map<string, { weights: Set<string>; italic: boolean; src?: string; stretch?: boolean }>();
+  const add = (family: string, weight: any, italic = false, src?: string, stretch = false) => {
     if (!family || typeof family !== 'string') return;
     const e = req.get(family) ?? { weights: new Set<string>(), italic: false, src };
     e.weights.add(String(weight ?? 400));
     e.italic ||= italic;
+    e.stretch ||= stretch;
     if (src) e.src = src;
     req.set(family, e);
   };
@@ -75,7 +76,7 @@ export function fontRequests(comp: Comp) {
       if (f.weights?.length) for (const w of f.weights) add(f.family, w, f.italic, f.src);
       else add(f.family, 400, f.italic, f.src);
     }
-    for (const l of c.layers) if (l.type === 'text') add(typeof l.props.font === 'string' ? l.props.font : 'Inter', typeof l.props.weight === 'number' || typeof l.props.weight === 'string' ? l.props.weight : 400, !!l.props.italic);
+    for (const l of c.layers) if (l.type === 'text') add(typeof l.props.font === 'string' ? l.props.font : 'Inter', typeof l.props.weight === 'number' || typeof l.props.weight === 'string' ? l.props.weight : 400, !!l.props.italic, undefined, typeof l.props.stretch === 'number' && l.props.stretch !== 100);
   }
   if (![...req.keys()].includes('Inter')) add('Inter', 400); // fallback face always available
   return req;
@@ -173,8 +174,8 @@ export class Session {
     }
     const fonts: BootConfig['fonts'] = [];
     for (const [family, r] of fontRequests(this.comp)) {
-      const faces = await resolveFont(family, [...r.weights], r.italic, r.src, this.dir);
-      for (const f of faces) fonts.push({ family: f.family, weight: f.weight, style: f.style, url: this.register(f.file), ...(f.unicodeRange ? { unicodeRange: f.unicodeRange } : {}) } as any);
+      const faces = await resolveFont(family, [...r.weights], r.italic, r.src, this.dir, r.stretch);
+      for (const f of faces) fonts.push({ family: f.family, weight: f.weight, style: f.style, url: this.register(f.file), ...(f.unicodeRange ? { unicodeRange: f.unicodeRange } : {}), ...(f.stretch ? { stretch: f.stretch } : {}) } as any);
     }
     if (this.comp.audioSrc) {
       const abs = resolve(this.dir, this.comp.audioSrc);

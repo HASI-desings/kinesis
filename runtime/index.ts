@@ -19,7 +19,7 @@ export interface BootConfig {
   scale: number;
   /** asset path -> served URL */
   assets: Record<string, string>;
-  fonts: { family: string; weight: string; style: string; url: string; unicodeRange?: string }[];
+  fonts: { family: string; weight: string; style: string; url: string; unicodeRange?: string; stretch?: string }[];
   videos: Record<string, { url: string; fps: number; frames: number }>;
   audio?: AudioData;
   transparent?: boolean;
@@ -99,7 +99,7 @@ export function boot(sceneModule: any) {
     readyP ??= (async () => {
       // fonts: register every face, then force-load them before frame 0
       await Promise.all(cfg.fonts.map(async (f) => {
-        const face = new FontFace(f.family, `url(${f.url})`, { weight: f.weight, style: f.style, ...(f.unicodeRange ? { unicodeRange: f.unicodeRange } : {}) });
+        const face = new FontFace(f.family, `url(${f.url})`, { weight: f.weight, style: f.style, ...(f.unicodeRange ? { unicodeRange: f.unicodeRange } : {}), ...((f as any).stretch ? { stretch: (f as any).stretch } : {}) });
         await face.load();
         document.fonts.add(face);
       }));

@@ -1,0 +1,96 @@
+[
+ {
+  "id": "day",
+  "gap": 0.35,
+  "text": "Day four. Project four."
+ },
+ {
+  "id": "guess",
+  "gap": 0.9,
+  "text": "And guess what? I turned my keyboard into a shotgun!"
+ },
+ {
+  "id": "meet",
+  "gap": 0.25,
+  "text": "Hi! Okay, okay, okay. Meet ShotKey."
+ },
+ {
+  "id": "name",
+  "gap": 0.5,
+  "text": "Shot. Key. ShotKey!",
+  "parts": [
+   [
+    "Shot.",
+    0.32
+   ],
+   [
+    "Key.",
+    0.32
+   ],
+   [
+    "ShotKey!",
+    0
+   ]
+  ]
+ },
+ {
+  "id": "boring",
+  "gap": 1.6,
+  "text": "Because let's be honest. Your keyboard is boring. Tap, tap, tap. Like a sad little woodpecker."
+ },
+ {
+  "id": "turns",
+  "gap": 0.45,
+  "text": "ShotKey turns every single key you press into a fun sound. On Mac, and Windows!"
+ },
+ {
+  "id": "shotgun",
+  "gap": 0.2,
+  "text": "Sound number one. Shotgun! A twelve gauge blast, on every key."
+ },
+ {
+  "id": "emails",
+  "gap": 1.3,
+  "text": "Your emails have never been this dramatic."
+ },
+ {
+  "id": "mech",
+  "gap": 0.45,
+  "text": "Number two. Mechanical! A clicky blue switch, going down, and coming back up. Instant movie hacker."
+ },
+ {
+  "id": "mag",
+  "gap": 0.45,
+  "text": "Number three. Magnetic. Deep, soft, no click. Basically, a spa day for your fingers."
+ },
+ {
+  "id": "fast",
+  "gap": 0.2,
+  "text": "Type super fast? The mixer layers every press, so it never distorts."
+ },
+ {
+  "id": "takes",
+  "gap": 0.45,
+  "text": "And every key gets its own take, so no two shots ever sound the same!"
+ },
+ {
+  "id": "tray",
+  "gap": 0.45,
+  "text": "Close the window, and it keeps going, from your menu bar or tray. Switch it, mute it, quit it. Right there."
+ },
+ {
+  "id": "privacy",
+  "gap": 0.3,
+  "text": "And relax! It only notices that a key moved. It never saves what you type, and it never touches the internet."
+ },
+ {
+  "id": "ears",
+  "gap": 0.9,
+  "text": "Your secrets are safe. Your coworkers' ears? Not so much."
+ },
+ {
+  "id": "cta",
+  "gap": 0.0,
+  "text": "ShotKey. Free, for Mac and Windows. Now go make your keyboard go boom!"
+ }
+]

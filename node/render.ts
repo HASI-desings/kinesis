@@ -9,7 +9,7 @@ import { dirname, extname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Session, ensureFfmpeg, type SessionOptions } from './session.ts';
 import { encodePNG } from './png.ts';
-import { mixAudio } from './mix.ts';
+import { mixAudio, normalizeLoudness } from './mix.ts';
 import { KinesisError } from '../src/core/errors.ts';
 import { toFrames } from '../src/core/time.ts';
 
@@ -17,7 +17,10 @@ export type Codec = 'h264' | 'prores' | 'webm' | 'gif' | 'png';
 
 export interface RenderVideoOptions extends SessionOptions {
   out: string;
-  quality?: 'draft' | 'high';
+  /** draft = fast preview · high = master (near-lossless) · social = feed delivery (capped bitrate, -14 LUFS) */
+  quality?: 'draft' | 'high' | 'social';
+  /** normalise the mix to this integrated loudness (LUFS, EBU R128). social default -14 */
+  loudness?: number;
   fps?: number;
   from?: string | number;
   to?: string | number;
@@ -36,7 +39,8 @@ export function codecFor(out: string, codec?: Codec): Codec {
   return 'h264';
 }
 
-function encoderArgs(codec: Codec, q: 'draft' | 'high', crf?: number): string[] {
+function encoderArgs(codec: Codec, q: 'draft' | 'high' | 'social', crf?: number): string[] {
+  if (codec === 'h264' && q === 'social') return ['-c:v', 'libx264', '-preset', 'slow', '-crf', String(crf ?? 20), '-maxrate', '12M', '-bufsize', '24M', '-profile:v', 'high', '-level', '4.2', '-pix_fmt', 'yuv420p', '-movflags', '+faststart'];
   switch (codec) {
     case 'h264': return ['-c:v', 'libx264', '-preset', q === 'draft' ? 'veryfast' : 'slow', '-crf', String(crf ?? (q === 'draft' ? 23 : 14)), '-pix_fmt', 'yuv420p', '-tune', 'animation', '-movflags', '+faststart'];
     case 'prores': return ['-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuva444p10le', '-vendor', 'apl0'];
@@ -88,10 +92,13 @@ export async function renderVideo(file: string, o: RenderVideoOptions) {
     const out = resolve(o.out);
     mkdirSync(codec === 'png' && !out.includes('%') ? out : dirname(out), { recursive: true });
     const rawIn = ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', String(outFps), '-i', '-'];
-    const audio = codec !== 'gif' && codec !== 'png' ? mixAudio(s.comp, s.dir) : null;
+    const mixed = codec !== 'gif' && codec !== 'png' ? mixAudio(s.comp, s.dir) : null;
+    const lufs = o.loudness ?? (quality === 'social' ? -14 : undefined);
+    // lossy codecs (AAC/Opus) overshoot the PCM peak by ~1 dB, so leave more true-peak headroom for them
+    const audio = mixed && lufs != null ? normalizeLoudness(mixed, lufs, codec === 'prores' ? -1 : -2) : mixed;
     const durSec = frames.length / outFps;
     const audioArgs = (inputIdx: number) => audio && codec !== 'gif' && codec !== 'png'
-      ? ['-map', '0:v', '-map', `${inputIdx}:a`, '-c:a', codec === 'webm' ? 'libopus' : codec === 'prores' ? 'pcm_s16le' : 'aac', '-b:a', '256k', '-t', String(durSec)]
+      ? ['-map', '0:v', '-map', `${inputIdx}:a`, '-c:a', codec === 'webm' ? 'libopus' : codec === 'prores' ? 'pcm_s16le' : 'aac', '-b:a', quality === 'social' ? '192k' : '256k', '-t', String(durSec)]
       : [];
     const audioIn = audio && codec !== 'gif' && codec !== 'png' ? ['-ss', String(from / comp.fps), '-i', audio] : [];
 

@@ -67,7 +67,28 @@ export function bpmGrid(bpm: number, o: { from?: number; count?: number; to?: nu
 export const everyNth = (beats: number[], n: number, offset = 0) => beats.filter((_, i) => (i - offset) % n === 0 && i >= offset);
 
 // ------------------------------------------------------------------ subtitles
-export interface Cue { start: number; end: number; text: string }
+export interface CueWord { text: string; start: number; end: number }
+export interface Cue { start: number; end: number; text: string; /** per-word timing (from transcription); makes karaoke highlight exact */ words?: CueWord[] }
+
+/**
+ * Group timed words into caption cues: at most `maxWords` per cue, breaking early after
+ * sentence punctuation or a pause longer than `maxGap` seconds. Keeps per-word timing.
+ */
+export function wordCues(words: CueWord[], o: { maxWords?: number; maxGap?: number; minDuration?: number } = {}): Cue[] {
+  const max = o.maxWords ?? 3, gap = o.maxGap ?? 0.45, minD = o.minDuration ?? 0.3;
+  const out: Cue[] = [];
+  let cur: CueWord[] = [];
+  const flush = () => { if (!cur.length) return; out.push({ start: cur[0].start, end: Math.max(cur[cur.length - 1].end, cur[0].start + minD), text: cur.map((w) => w.text.trim()).join(' '), words: cur }); cur = []; };
+  words.forEach((w, i) => {
+    if (cur.length && (cur.length >= max || w.start - cur[cur.length - 1].end > gap)) flush();
+    cur.push(w);
+    if (/[.!?,;:]$/.test(w.text.trim()) && (/[.!?]$/.test(w.text.trim()) || cur.length >= 2)) flush();
+  });
+  flush();
+  // a cue stays up until the next starts (no flicker between cues), but never longer than 1.2 s past its last word
+  for (let i = 0; i < out.length - 1; i++) out[i].end = Math.min(out[i + 1].start, out[i].end + 1.2);
+  return out;
+}
 
 const tc = (s: string) => {
   const m = /(?:(\d+):)?(\d+):(\d+)[.,](\d+)/.exec(s.trim());

@@ -171,6 +171,8 @@ export interface TextOptions extends LayerOptions {
   size?: Prop<number>;
   weight?: number | string;
   italic?: boolean;
+  /** width axis of a variable font, in % (CSS font-stretch): 50 condensed … 100 normal … 150 expanded. Snaps to the nearest CSS keyword step. */
+  stretch?: number;
   color?: Prop<string | Gradient>;
   stroke?: Prop<string | null>;
   strokeWidth?: Prop<number>;
@@ -585,7 +587,7 @@ export class Comp {
         return { shapes: D('shapes'), frame: localFrame, fps: this.fps };
       case 'text': {
         const o: any = {};
-        for (const k of ['text', 'font', 'size', 'weight', 'italic', 'color', 'stroke', 'strokeWidth', 'tracking', 'lineHeight', 'align', 'box', 'fit', 'case', 'path', 'pathOffset', 'features', 'shadow', 'maxChars'])
+        for (const k of ['text', 'font', 'size', 'weight', 'stretch', 'italic', 'color', 'stroke', 'strokeWidth', 'tracking', 'lineHeight', 'align', 'box', 'fit', 'case', 'path', 'pathOffset', 'features', 'shadow', 'maxChars'])
           if (p[k] !== undefined) o[k] = D(k);
         o.animators = (p.animators ?? []).map((a: TextAnimator, k: number) => this.evalDeep(a, l, frame, `animators.${k}`));
         o.frame = localFrame;

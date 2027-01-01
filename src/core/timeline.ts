@@ -237,7 +237,12 @@ export function captions(c: CompBuilder, cues: Cue[], o: CaptionOptions = {}) {
     if (o.highlight) {
       // karaoke: a one-word-wide range selector walks across the caption as it is spoken
       const n = text.split(/\s+/).length;
-      opts.animators = [{ by: 'word', range: { start: (x: any) => Math.min(n - 1, Math.floor((x.time / Math.max(1e-6, q.end - q.start)) * n)) / n, end: (x: any) => (Math.min(n - 1, Math.floor((x.time / Math.max(1e-6, q.end - q.start)) * n)) + 1) / n, shape: 'square' }, props: { color: o.highlight } }];
+      if (q.words?.length === n) {
+        // exact: the highlighted word is the last one whose start has passed
+        const starts = q.words.map((w) => w.start - q.start);
+        const idx = (x: any) => { let k = 0; for (let j = 0; j < n; j++) if (x.time >= starts[j] - 0.03) k = j; return k; };
+        opts.animators = [{ by: 'word', range: { start: (x: any) => idx(x) / n, end: (x: any) => (idx(x) + 1) / n, shape: 'square' }, props: { color: o.highlight } }];
+      } else opts.animators = [{ by: 'word', range: { start: (x: any) => Math.min(n - 1, Math.floor((x.time / Math.max(1e-6, q.end - q.start)) * n)) / n, end: (x: any) => (Math.min(n - 1, Math.floor((x.time / Math.max(1e-6, q.end - q.start)) * n)) + 1) / n, shape: 'square' }, props: { color: o.highlight } }];
     }
     layers.push(c.at(c.s(q.start), () => c.text(text, opts)));
   });
