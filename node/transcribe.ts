@@ -51,13 +51,13 @@ async function viaTransformers(abs: string, o: TranscribeOptions) {
     throw new KinesisError('E_TRANSCRIBE', 'Auto captions need the Whisper runtime', { hint: 'npm i @huggingface/transformers   (or install openai-whisper and pass --engine whisper)' });
   }
   tf.env.cacheDir = join(CACHE, 'models');
-  const model = o.model ?? (o.language && o.language !== 'en' ? 'onnx-community/whisper-base' : 'onnx-community/whisper-base.en');
+  const model = o.model ?? (o.language && o.language !== 'en' ? 'onnx-community/whisper-base_timestamped' : 'onnx-community/whisper-base.en_timestamped'); // _timestamped exports carry the cross-attentions word timing needs
   let asr: any;
   try { asr = await tf.pipeline('automatic-speech-recognition', model, { dtype: 'q8' }); } catch (e: any) {
     throw new KinesisError('E_TRANSCRIBE', `Could not load Whisper model "${model}": ${e?.message ?? e}`, { hint: 'The first run downloads the model from huggingface.co; check the network, or pass --model with a local path.' });
   }
   const audio = decode16k(abs);
-  const r = await asr(audio, { return_timestamps: 'word', chunk_length_s: 30, stride_length_s: 5, ...(o.language && !model.endsWith('.en') ? { language: o.language, task: 'transcribe' } : {}) });
+  const r = await asr(audio, { return_timestamps: 'word', chunk_length_s: 30, stride_length_s: 5, ...(o.language && !/\.en(_timestamped)?$/.test(model) ? { language: o.language, task: 'transcribe' } : {}) });
   const words = (r.chunks ?? []).map((c: any) => ({ text: c.text, start: c.timestamp[0] ?? 0, end: c.timestamp[1] ?? c.timestamp[0] ?? 0 }));
   return { text: String(r.text ?? '').trim(), words };
 }
