@@ -9,6 +9,12 @@ import { reveal, decode } from '../src/core/text.ts';
 import { ellipsePath } from '../src/core/path.ts';
 import { kit, display, label, markPath, type BaseOptions, type PresetResult } from './_kit.ts';
 
+/** name / tagline fall back to the brand kit's when the style is a brand() */
+function brandDefaults(o: LogoOptions, k: any): LogoOptions {
+  const b = k.st.brand;
+  return b ? { ...o, name: o.name ?? b.name, tagline: o.tagline ?? b.tagline } : o;
+}
+
 export interface LogoOptions extends BaseOptions {
   /** built-in mark ('prism' | 'orbit' | 'kinesis' | 'spark' | 'hex') or SVG path data (200×200 box, centred) */
   mark?: string;
@@ -21,6 +27,7 @@ export interface LogoOptions extends BaseOptions {
 /** Stroke draws itself on (trim paths), fill floods in, wordmark rises letter by letter. */
 export function logoDraw(c: any, o: LogoOptions = {}): PresetResult {
   const k = kit(c, o);
+  o = brandDefaults(o, k);
   const sz = (o.size ?? 280) * k.u, sc = sz / 200;
   const name = o.name ?? 'KINESIS';
   const hasName = name.length > 0;
@@ -31,7 +38,7 @@ export function logoDraw(c: any, o: LogoOptions = {}): PresetResult {
   const hold = k.readTime(`${name} ${o.tagline ?? ''}`, 1.6);
   const tEnd = tDraw + 0.6 + hold;
   const out = (from: number) => (k.exit ? [[k.s(tEnd), from, 'hold'], [k.s(tEnd + 0.5), 0, k.exitEase]] : []) as any;
-  const d = markPath(o.mark);
+  const d = markPath(o.mark, k);
 
   const halo = c.shape({
     name: 'halo', position: [k.cx, markY], tags: ['decorative'], blend: 'screen',
@@ -70,6 +77,7 @@ export function logoDraw(c: any, o: LogoOptions = {}): PresetResult {
 /** Mark springs in with squash & overshoot, a light sweep crosses it, wordmark slides from behind. */
 export function logoSpring(c: any, o: LogoOptions = {}): PresetResult {
   const k = kit(c, o);
+  o = brandDefaults(o, k);
   const sz = (o.size ?? 250) * k.u, sc = sz / 200;
   const name = o.name ?? 'KINESIS';
   const size = 136 * k.u;
@@ -89,12 +97,12 @@ export function logoSpring(c: any, o: LogoOptions = {}): PresetResult {
     rotation: key([[0, -40], [k.s(0.6), 0, { stiffness: 140, damping: 11 }]]),
     opacity: key([[0, 1], ...(out as any)]),
     shapes: [
-      path(markPath(o.mark), { fill: gradient.linear([k.P.accent, k.P.accent2], [-100, -100], [100, 100]), fillRule: 'evenodd' }),
+      path(markPath(o.mark, k), { fill: gradient.linear([k.P.accent, k.P.accent2], [-100, -100], [100, 100]), fillRule: 'evenodd' }),
       // light sweep, clipped to the mark by a luma-free approach: a thin bright bar with screen blend
       rect({ size: [36, 320], rotation: 25, fill: 'rgba(255,255,255,0.55)', blend: 'screen', blur: 6,
         position: key([[k.s(0.9), [-220, 0]], [k.s(1.5), [220, 0], 'easeInOutCubic']]), opacity: key([[k.s(0.9), 0], [k.s(1.0), 1], [k.s(1.4), 1], [k.s(1.5), 0]]) }),
     ],
-    masks: [{ path: markPath(o.mark) }],
+    masks: [{ path: markPath(o.mark, k) }],
   });
   // wordmark revealed from behind the mark using a rect mask that opens rightwards
   const nameL = c.text(k.cap(name), display(k, size, {
@@ -115,6 +123,7 @@ export function logoSpring(c: any, o: LogoOptions = {}): PresetResult {
 /** Digital glitch-in: RGB split, block displacement and a decode of the wordmark, then a clean settle. */
 export function logoGlitch(c: any, o: LogoOptions = {}): PresetResult {
   const k = kit(c, { style: 'neon', ...o });
+  o = brandDefaults(o, k);
   const sz = (o.size ?? 260) * k.u, sc = sz / 200;
   const name = o.name ?? 'KINESIS';
   const size = 118 * k.u;
@@ -126,7 +135,7 @@ export function logoGlitch(c: any, o: LogoOptions = {}): PresetResult {
     ...(k.exit ? [[k.s(tEnd + 0.15), 1, 'hold'], [k.s(tEnd + 0.2), 0.3, 'hold'], [k.s(tEnd + 0.3), 0, 'hold']] : [])] as any);
   const mark = c.shape({
     name: 'mark', position: [k.cx, k.cy - size * 0.6], scale: sc, opacity: flick,
-    shapes: [path(markPath(o.mark), { fill: null, stroke: k.P.accent, strokeWidth: 7, lineJoin: 'round', lineCap: 'round' })],
+    shapes: [path(markPath(o.mark, k), { fill: null, stroke: k.P.accent, strokeWidth: 7, lineJoin: 'round', lineCap: 'round' })],
     effects: [fx.glow({ radius: 26, intensity: 1.1, threshold: 0.2 })],
   });
   const word = c.text(k.cap(name), display(k, size, {
@@ -142,6 +151,7 @@ export function logoGlitch(c: any, o: LogoOptions = {}): PresetResult {
 /** Particles converge into a burst, the mark pops out of the flash, and sparks drift away. */
 export function logoParticles(c: any, o: LogoOptions = {}): PresetResult {
   const k = kit(c, o);
+  o = brandDefaults(o, k);
   const sz = (o.size ?? 270) * k.u, sc = sz / 200;
   const name = o.name ?? 'KINESIS';
   const size = 96 * k.u;
@@ -169,7 +179,7 @@ export function logoParticles(c: any, o: LogoOptions = {}): PresetResult {
     name: 'mark', position: [k.cx, my],
     scale: key([[k.s(tPop), 0], [k.s(tPop + 0.55), sc, { stiffness: 200, damping: 14 }]]),
     opacity: key([[k.s(tPop), 1], ...(out as any)]),
-    shapes: [path(markPath(o.mark), { fill: k.P.text, fillRule: 'evenodd' })],
+    shapes: [path(markPath(o.mark, k), { fill: k.P.text, fillRule: 'evenodd' })],
   });
   const word = c.text(k.cap(name), display(k, size, {
     name: 'wordmark', position: [k.cx, my + sz * 0.5 + 40 * k.u + size / 2], tracking: Math.max(size * 0.2, k.track(size)), fit: [k.safeW, size * 1.5],
@@ -184,6 +194,7 @@ export function logoParticles(c: any, o: LogoOptions = {}): PresetResult {
 /** Cinematic iris: a soft circular mask opens on the mark with god-rays, then settles to a lockup. */
 export function logoIris(c: any, o: LogoOptions = {}): PresetResult {
   const k = kit(c, { style: 'luxury', ...o });
+  o = brandDefaults(o, k);
   const sz = (o.size ?? 300) * k.u, sc = sz / 200;
   const name = o.name ?? 'MAISON';
   const size = 112 * k.u;
@@ -199,7 +210,7 @@ export function logoIris(c: any, o: LogoOptions = {}): PresetResult {
   });
   const mark = c.shape({
     name: 'mark', position: [k.cx, my], scale: key([[0, sc * 1.25], [k.s(2.0), sc, 'easeOutCubic']]),
-    shapes: [path(markPath(o.mark), { fill: gradient.linear([k.P.accent2, k.P.accent, k.P.accent2], [-100, -100], [100, 100]), fillRule: 'evenodd' })],
+    shapes: [path(markPath(o.mark, k), { fill: gradient.linear([k.P.accent2, k.P.accent, k.P.accent2], [-100, -100], [100, 100]), fillRule: 'evenodd' })],
     masks: [{ path: ellipsePath(R, R), feather: 120 * k.u, expansion: key([[0, -R / 2], [k.s(1.6), 0, 'easeInOutCubic']]) }],
     effects: [fx.lightRays({ length: key([[0, 0.5], [k.s(1.8), 0.08, 'easeOutCubic']]), intensity: key([[0, 0.9], [k.s(1.8), 0.25, 'easeOutCubic']]), color: k.P.accent2 })],
     opacity: key([[0, 1], ...(out as any)]),

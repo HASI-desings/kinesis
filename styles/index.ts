@@ -272,3 +272,5 @@ export const FONT_FAMILIES: { family: string; italic?: boolean }[] = (() => {
   for (const x of Object.values(STYLES)) for (const f of Object.values(x.fonts)) fams.add(f);
   return [...fams].map((family) => ({ family, italic: italic.has(family) }));
 })();
+
+export { brand, fitMark, ensureContrast, type BrandOptions, type BrandStyle } from './brand.ts';

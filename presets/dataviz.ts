@@ -75,7 +75,7 @@ export function barChart(c: any, o: ChartBase & { data?: Datum[]; highlight?: nu
   const hold = k.readTime(`${o.title ?? ''} ${data.map((d) => d.label).join(' ')}`, 2.6);
   const tIn = 0.6 + data.length * 0.12 + 1.0, tEnd = tIn + hold;
   const fadeOut = k.exit ? [[k.s(tEnd), 1, 'hold'], [k.s(tEnd + 0.5), 0, k.exitEase]] : [];
-  const f = frame(k, { title: 'Revenue by quarter', subtitle: 'USD millions, FY2026 — sample data', ...o }, fadeOut);
+  const f = frame(k, { ...(o.data ? {} : { title: 'Revenue by quarter', subtitle: 'USD millions, FY2026 — sample data' }), ...o }, fadeOut);
   const { max, step } = niceScale(o.max ?? Math.max(...data.map((d) => d.value)));
   const layers: Record<string, any> = { ...f.layers, ...grid(k, f, max, step, o, fadeOut) };
   const slot = (f.x1 - f.x0) / data.length;
@@ -119,7 +119,7 @@ export function lineChart(c: any, o: ChartBase & { labels?: string[]; series?: {
   const hold = k.readTime(`${o.title ?? ''} ${series.map((s) => s.name).join(' ')}`, 2.6);
   const tDraw = 2.0, tIn = 0.5 + tDraw + 0.4, tEnd = tIn + hold;
   const fadeOut = k.exit ? [[k.s(tEnd), 1, 'hold'], [k.s(tEnd + 0.5), 0, k.exitEase]] : [];
-  const f0 = frame(k, { title: 'Monthly active teams', subtitle: 'Thousands, 2026 — sample data', ...o }, fadeOut);
+  const f0 = frame(k, { ...(o.series ? {} : { title: 'Monthly active teams', subtitle: 'Thousands, 2026 — sample data' }), ...o }, fadeOut);
   const f = { ...f0, x1: f0.x1 - 190 * k.u }; // room for end labels
   const { max, step } = niceScale(Math.max(...series.flatMap((s) => s.values)));
   const layers: Record<string, any> = { ...f0.layers, ...grid(k, f, max, step, o, fadeOut) };
@@ -171,7 +171,7 @@ export function donutChart(c: any, o: ChartBase & { data?: Datum[]; centerLabel?
   const hold = k.readTime(`${o.title ?? ''} ${data.map((d) => d.label).join(' ')}`, 2.6);
   const tIn = 0.5 + data.length * 0.3 + 0.8, tEnd = tIn + hold;
   const fadeOut = k.exit ? [[k.s(tEnd), 1, 'hold'], [k.s(tEnd + 0.5), 0, k.exitEase]] : [];
-  const f = frame(k, { title: 'Sessions by device', subtitle: 'Share of 1.2M sessions — sample data', ...o }, fadeOut);
+  const f = frame(k, { ...(o.data ? {} : { title: 'Sessions by device', subtitle: 'Share of 1.2M sessions — sample data' }), ...o }, fadeOut);
   // layout by aspect: tall (9:16) stacks the legend under the ring; everything else sits side by side
   const stacked = k.W / k.H < 0.7;
   const fsz = Math.max(30 * k.u, k.minText), rowH = fsz * 1.9;

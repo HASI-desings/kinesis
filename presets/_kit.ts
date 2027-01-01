@@ -76,6 +76,8 @@ export function kit(c: CompBuilder, o: BaseOptions = {}): Kit {
   const st: Style = o.colors ? { ...base, palette: { ...base.palette, ...o.colors } } : base;
   const sp = o.speed ?? 1;
   const u = c.unit;
+  // brand kits can ship their own font files
+  for (const f of (st as any).brand?.fontFiles ?? []) if (!c.comp.fonts.some((x: any) => x.family === f.family)) c.font(f.family, { src: f.src, weights: f.weight ? [f.weight] : undefined });
   const s = (sec: number): TimeLike => `${+(sec / sp).toFixed(4)}s`;
   return {
     c, st, P: st.palette, u, W: c.width, H: c.height, cx: c.width / 2, cy: c.height / 2, portrait: c.portrait, narrow: c.width / c.height < 1.3, minText: (c.width <= c.height ? 38 : 28) * u,
@@ -138,8 +140,8 @@ export const MARKS = {
 } as const;
 export type MarkName = keyof typeof MARKS;
 
-export function markPath(m?: string): string {
-  if (!m) return MARKS.prism;
+export function markPath(m?: string, k?: { st: any }): string {
+  if (!m) return k?.st?.brand?.logo?.path ?? MARKS.prism;
   return (MARKS as Record<string, string>)[m] ?? m;
 }
 
