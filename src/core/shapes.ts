@@ -7,6 +7,7 @@
  *   ]})
  */
 import type { Prop } from './property.ts';
+import { KinesisError } from './errors.ts';
 import type { Path } from './path.ts';
 import type { Gradient, Vec, BlendMode } from './comp.ts';
 
@@ -69,10 +70,18 @@ export type ShapeItem =
 type Without<T, K extends string> = Omit<T, K | 'kind'>;
 type Item<K extends ShapeItem['kind']> = Extract<ShapeItem, { kind: K }>;
 
-export const rect = (o: Without<Item<'rect'>, never>): ShapeItem => ({ kind: 'rect', ...o });
-export const ellipse = (o: Without<Item<'ellipse'>, never>): ShapeItem => ({ kind: 'ellipse', ...o });
-/** Circle of radius r (static). For an animated radius use ellipse({ size: key([...]) }). */
-export const circle = (r: number, o: ShapeStyle = {}): ShapeItem => ({ kind: 'ellipse', size: [r * 2, r * 2], ...o });
+/** Fail at the call site (file:line) instead of rendering nothing from a NaN size. */
+function needSize(kind: string, o: any) {
+  if (!o || o.size == null) throw new KinesisError('E_SHAPE', `${kind}() needs a size`, { hint: `${kind}({ size: [w, h], fill: '#fff' })${kind === 'ellipse' ? ' — or circle(r, { fill })' : ''}` });
+}
+export const rect = (o: Without<Item<'rect'>, never>): ShapeItem => (needSize('rect', o), { kind: 'rect', ...o });
+export const ellipse = (o: Without<Item<'ellipse'>, never>): ShapeItem => (needSize('ellipse', o), { kind: 'ellipse', ...o });
+/** Circle of radius r (static): circle(120, { fill }) or circle({ radius: 120, fill }). For an animated radius use ellipse({ size: key([...]) }). */
+export function circle(r: number | (ShapeStyle & { radius: number }), o: ShapeStyle = {}): ShapeItem {
+  if (typeof r === 'object' && r) { const { radius, ...rest } = r; r = radius; o = { ...rest, ...o }; }
+  if (typeof r !== 'number' || !Number.isFinite(r)) throw new KinesisError('E_SHAPE', `circle() radius must be a number (got ${JSON.stringify(r)})`, { hint: "circle(120, { fill: '#fff' })" });
+  return { kind: 'ellipse', size: [r * 2, r * 2], ...o };
+}
 export const polygon = (o: Without<Item<'polygon'>, never>): ShapeItem => ({ kind: 'polygon', ...o });
 export const star = (o: Without<Item<'star'>, never>): ShapeItem => ({ kind: 'star', ...o });
 /** Arbitrary path: SVG path data string, Path object, or keyframes of either (morphing). */

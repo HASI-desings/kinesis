@@ -12,6 +12,9 @@
  * Every issue: { severity, code, message, site: "file:line", fix, time? }
  */
 import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { analyzeAudio } from './audio.ts';
+import { makeAudioQuery } from '../src/core/audio.ts';
 import { loadSceneNode } from './bundle.ts';
 import { Session, allComps, type SessionOptions } from './session.ts';
 import { isTrack, type Track } from '../src/core/property.ts';
@@ -240,6 +243,11 @@ export async function lint(file: string, o: LintOptions = {}) {
     const r = await loadSceneNode(file);
     comp = o.format ? r.comp.variant({ format: o.format as any }) : r.comp;
     abs = r.file;
+    // expressions may read c.audio(...): analyse the soundtrack so Node-side evaluation sees real data
+    if (comp.audioSrc) {
+      const q = makeAudioQuery(await analyzeAudio(resolve(dirname(abs), comp.audioSrc), comp.fps));
+      for (const x of allComps(comp)) x.audioQuery = q;
+    }
   } catch (e) {
     const j = asJsonError(e);
     issues.push({ severity: 'error', code: j.code, message: j.message, site: j.site, fix: j.hint });
