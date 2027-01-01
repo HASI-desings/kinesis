@@ -40,7 +40,7 @@ export default comp({ width: 1920, height: 1760, fps: 30, duration: '2s', backgr
   cells.forEach(([name, src, effects], i) => {
     const x = 160 + (i % cols) * 320, y = 130 + Math.floor(i / cols) * 250;
     c.image(src, { position: [x, y - 10], width: 200, effects });
-    c.text(name, { position: [x, y + 104], size: 20, color: '#a1a1aa', font: 'Inter', weight: 500 });
+    c.text(name, { position: [x, y + 104], size: 20, color: '#a1a1aa', font: 'Inter', weight: 500, tags: ['decorative'] });
   });
   // shape-based effects on a star: layer styles, fire, smoke, gooey
   const shapeCells: [string, any[]][] = [
@@ -57,6 +57,6 @@ export default comp({ width: 1920, height: 1760, fps: 30, duration: '2s', backgr
       ? [0, 1, 2].map((k) => star({ points: 5, outerRadius: 34, innerRadius: 15, fill: '#60a5fa', position: [(k - 1) * 46, (k % 2) * 20 - 10] } as any))
       : [star({ points: 5, outerRadius: 64, innerRadius: 28, fill: name === 'fire' || name === 'smoke' ? '#fcd34d' : '#3b82f6' })];
     c.shape({ position: [x, y - 60], shapes, effects });
-    c.text(name, { position: [x, y + 40], size: 20, color: '#a1a1aa', font: 'Inter', weight: 500 });
+    c.text(name, { position: [x, y + 40], size: 20, color: '#a1a1aa', font: 'Inter', weight: 500, tags: ['decorative'] });
   });
 });

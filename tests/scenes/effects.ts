@@ -33,6 +33,6 @@ export default comp({ width: 1920, height: 1080, fps: 30, duration: '2s', backgr
     const x = 160 + (i % cols) * 320, y = 140 + Math.floor(i / cols) * 270;
     c.image('assets/photo.png', { position: [x, y - 10], width: 200, effects });
     c.shape({ position: [x, y - 10], shapes: [star({ points: 5, outerRadius: 60, innerRadius: 26, fill: '#ffffff' })], effects: name === 'dropShadow' || name === 'glow' ? effects : [] });
-    c.text(name, { position: [x, y + 112], size: 22, color: '#a1a1aa', font: 'Inter', weight: 500 });
+    c.text(name, { position: [x, y + 112], size: 22, color: '#a1a1aa', font: 'Inter', weight: 500, tags: ['decorative'] });
   });
 });

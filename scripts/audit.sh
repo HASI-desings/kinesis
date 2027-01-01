@@ -64,9 +64,9 @@ run "preview serves /player and /meta" pvtest
 run "lint audio scene (soundtrack loaded)" $K lint .kinesis-cache/audit/audio.ts
 run "bad circle() arg fails loudly" bash -c "printf \"import { comp, circle } from 'kinesis';\\nexport default comp({ duration: '1s' }, (c) => { c.shape({ shapes: [circle({ radiu: 5 } as any)] }); });\\n\" > .kinesis-cache/audit/badc.ts; $K lint .kinesis-cache/audit/badc.ts | grep -q E_SHAPE"
 
-echo "== not built yet (expected to fail)"
+echo "== agent tooling"
 run "mcp server" timeout 5 bash -c "echo '{}' | $K mcp"
-run "showcase" timeout 5 $K showcase
+run "showcase (lint + contact for all examples)" timeout 600 $K showcase
 run "examples/ has 10 scenes" bash -c "[ \$(ls examples/*.ts 2>/dev/null | wc -l) -ge 10 ]"
 run "golden tests" bash -c "[ \$(ls tests/golden | wc -l) -gt 0 ]"
 run "CLAUDE.md exists" test -f CLAUDE.md
