@@ -620,6 +620,19 @@ export function simulateParticles(c: any): Particle[] {
     const vdec = drag > 0 ? Math.exp(-drag * age) : 1;
     let x = ex + Math.cos(dir) * sp * dist + 0.5 * g[0] * age * age;
     let y = ey + Math.sin(dir) * sp * dist + 0.5 * (g[1] ?? 0) * age * age;
+    if (c.floor != null) {
+      // floor collisions: fixed-step integration from birth (deterministic), bouncing with restitution + friction
+      const h = 1 / 240, e2 = c.bounce ?? 0.45, fr = c.floorFriction ?? 0.2, dd = Math.exp(-drag * h);
+      let vx = Math.cos(dir) * sp, vy = Math.sin(dir) * sp;
+      x = ex; y = ey;
+      const n = Math.floor(age / h), rem = age - n * h;
+      for (let i = 0; i <= n; i++) {
+        const st = i === n ? rem : h;
+        vx = (vx + g[0] * st) * dd; vy = (vy + (g[1] ?? 0) * st) * dd;
+        x += vx * st; y += vy * st;
+        if (y > c.floor) { y = c.floor - (y - c.floor) * e2; vy = Math.abs(vy) < 40 ? 0 : -vy * e2; vx *= 1 - fr; }
+      }
+    }
     if (c.turbulence) {
       const tu = c.turbulence, sc = tu.scale ?? 0.005, spd = tu.speed ?? 0.5;
       x += noise2(x * sc, t * spd + k * 0.13, seed) * tu.amount * u;

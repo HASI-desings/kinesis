@@ -19,6 +19,7 @@ import type { ShapeItem } from './shapes.ts';
 import type { TextAnimator } from './text.ts';
 import { sequence as buildSequence, captions as buildCaptions, toGain, type Clip, type SequenceOptions, type SoundOptions, type SoundTrack, type CaptionOptions } from './timeline.ts';
 import type { Cue } from './edit.ts';
+import { PhysicsWorld, type PhysicsOptions } from './physics.ts';
 import { Tracker, type TrackRequest, type TrackData, type TrackOptions } from './tracking.ts';
 
 // ------------------------------------------------------------------ public option types
@@ -146,6 +147,12 @@ export interface ParticleOptions extends LayerOptions {
   spread?: number;
   gravity?: Vec;
   drag?: number;
+  /** layer-space y of a floor particles bounce on */
+  floor?: number;
+  /** floor restitution 0..1 (default 0.45) */
+  bounce?: number;
+  /** horizontal speed lost per bounce 0..1 (default 0.2) */
+  floorFriction?: number;
   size?: number | [number, number];
   /** multiplier over life: [start, mid, end] */
   sizeOverLife?: number[];
@@ -756,6 +763,9 @@ export class CompBuilder {
     if (!this.comp.tracks.some((t) => t.key === req.key)) this.comp.tracks.push(req);
     return new Tracker(this.comp, req);
   }
+
+  /** A deterministic 2D physics world: world.body({...}) returns position/rotation expressions for layers. */
+  physics(o: PhysicsOptions = {}) { return new PhysicsWorld(this.comp, o); }
 
   /** Burned-in captions from cues (parseSubtitles(srt) or a transcript). */
   captions(cues: Cue[], opts: CaptionOptions = {}) { return buildCaptions(this, cues, opts); }
