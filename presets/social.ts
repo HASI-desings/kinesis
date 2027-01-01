@@ -104,7 +104,7 @@ export function socialProduct(c: any, o: BaseOptions & { image?: string; name?: 
   const ny = heroY + heroS * 0.62;
   layers.name = c.text(name, display(k, (k.portrait ? 96 : 84) * k.u, { name: 'productName', position: [cx, ny], fit: [sf.x1 - sf.x0, 120 * k.u],
     animators: [reveal({ by: 'char', start: k.s(0.6), each: k.s(0.03), duration: k.s(0.6), ease: { stiffness: 300, damping: 16 }, from: { y: 50 * k.u, opacity: 0 } })], opacity: key([[0, 1], ...fadeOut] as any) }));
-  if (o.tagline ?? true) layers.tagline = c.text(o.tagline ?? 'Feels like nothing. Goes forever.', body(k, 36 * k.u, { name: 'tagline', position: [cx, ny + 80 * k.u], fit: [sf.x1 - sf.x0, 60 * k.u],
+  if (o.tagline ?? true) layers.tagline = c.text(o.tagline ?? 'Feels like nothing. Goes forever.', body(k, 36 * k.u, { name: 'tagline', position: [cx, ny + 80 * k.u], fit: [sf.x1 - sf.x0, Math.max(60 * k.u, k.minText * 1.25)],
     opacity: key([[k.s(0.9), 0], [k.s(1.3), 1, 'easeOutCubic'], ...fadeOut] as any) }));
   const cta = o.cta ?? 'Shop now →';
   const bw = Math.min(sf.x1 - sf.x0, cta.length * 26 * k.u + 120 * k.u), by = ny + 200 * k.u;
@@ -138,7 +138,7 @@ export function socialCaptions(c: any, o: BaseOptions & { text?: string; wps?: n
     }));
     const emph = ws.map((_, j) => em.includes(ci * chunk + j)).flatMap((isEm, j) => isEm ? [{ by: 'word' as const, range: { start: j / n, end: (j + 1) / n }, props: { color: k.P.accent2 } }] : []);
     layers[`cap${ci}`] = c.text(k.cap(txt), display(k, size, {
-      name: `caption${ci + 1}`, position: [(sf.x0 + sf.x1) / 2, y], box: sf.x1 - sf.x0, align: 'center', fit: [sf.x1 - sf.x0, size * 2.4], stroke: '#000000', strokeWidth: size * 0.08,
+      name: `caption${ci + 1}`, tags: ['caption'], position: [(sf.x0 + sf.x1) / 2, y], box: sf.x1 - sf.x0, align: 'center', fit: [sf.x1 - sf.x0, size * 2.4], stroke: '#000000', strokeWidth: size * 0.08,
       in: `${t0}s`, out: `${t1}s`,
       scale: key([[`${t0}s`, 0.86], [`${t0 + 0.12}s`, 1, { stiffness: 500, damping: 24 }]]),
       animators: [...emph, ...hl],

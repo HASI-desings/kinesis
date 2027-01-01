@@ -102,7 +102,7 @@ function timelineChecks(comp: Comp, deadSec: number): Issue[] {
   }
   // dead time + reading time: evaluate every frame in Node
   const hashes: string[] = [];
-  const textVis = new Map<string, { frames: number; words: number; site?: string; name: string }>();
+  const textVis = new Map<string, { frames: number; words: number; site?: string; name: string; caption?: boolean }>();
   for (let f = 0; f < comp.duration; f++) {
     let tree;
     try {
@@ -116,7 +116,7 @@ function timelineChecks(comp: Comp, deadSec: number): Issue[] {
     for (const l of tree.layers) {
       if (l.type !== 'text' || !l.visible || l.transform.opacity < 0.6) continue;
       const anim = l.content.animators?.length > 0;
-      const e = textVis.get(String(l.id)) ?? { frames: 0, words: String(l.content.text ?? '').split(/\s+/).filter(Boolean).length, site: l.site, name: l.name };
+      const e = textVis.get(String(l.id)) ?? { frames: 0, words: String(l.content.text ?? '').split(/\s+/).filter(Boolean).length, site: l.site, name: l.name, caption: (l.tags ?? []).includes('caption') };
       // only count frames where the text isn't still being revealed (approximation)
       if (!anim || l.transform.opacity >= 0.6) e.frames++;
       textVis.set(String(l.id), e);
@@ -133,7 +133,7 @@ function timelineChecks(comp: Comp, deadSec: number): Issue[] {
   }
   for (const t of textVis.values()) {
     const need = 0.6 + t.words / 3.2; // ~200 wpm + settle time
-    if (t.words >= 2 && t.frames / fps < need) out.push({ severity: 'warning', code: 'READ_TIME', layer: t.name, message: `"${t.name}" (${t.words} words) is readable for ${(t.frames / fps).toFixed(1)}s; viewers need ≈${need.toFixed(1)}s`, site: t.site, fix: 'hold the text longer or cut words' });
+    if (t.words >= 2 && t.frames / fps < need && !t.caption) out.push({ severity: 'warning', code: 'READ_TIME', layer: t.name, message: `"${t.name}" (${t.words} words) is readable for ${(t.frames / fps).toFixed(1)}s; viewers need ≈${need.toFixed(1)}s`, site: t.site, fix: 'hold the text longer or cut words' });
   }
   return out;
 }
@@ -156,48 +156,79 @@ async function renderedChecks(s: Session): Promise<Issue[]> {
   const W = c.width, H = c.height, fps = c.fps;
   const n = Math.min(48, Math.max(8, Math.round(c.duration / fps / 0.25)));
   const frames = Array.from({ length: n }, (_, i) => Math.min(c.duration - 1, Math.round((i * (c.duration - 1)) / (n - 1))));
-  const seen = new Map<number, { name: string; site?: string; everOn: boolean; visibleSamples: number; type: string; tags: string[] }>();
+  const seen = new Map<number, { name: string; site?: string; everOn: boolean; visibleSamples: number; type: string; tags: string[]; moved: boolean; last: any }>();
   const flagged = new Set<string>();
   const best = new Map<number, { frame: number; rec: any }>();
   const safe: Rect = [W * 0.05, H * 0.05, W * 0.9, H * 0.9];
+  // pass 1: sample every layer. A text sample is "settled" when it is fully in (opacity ≥ 0.95) and has
+  // not moved or resized since the previous sample — entrances, exits and fly-ins are never judged.
+  const samples = new Map<number, { f: number; rec: any; settled: boolean }[]>();
+  const perFrame: { f: number; texts: any[] }[] = [];
+  const byText = new Map<string, Set<number>>();
   for (const f of frames) {
     const info = await s.eval<any>('inspect', f);
     const texts: any[] = [];
     for (const r of info.layers) {
       if (!r.visible || r.isMatte || r.type === 'null') continue;
       r.site = s.siteOf(r.id) ?? r.site;
-      const e = seen.get(r.id) ?? { name: r.name, site: r.site, everOn: false, visibleSamples: 0, type: r.type, tags: r.tags };
+      const e = seen.get(r.id) ?? { name: r.name, site: r.site, everOn: false, visibleSamples: 0, type: r.type, tags: r.tags, moved: false, last: null as any };
+      if (r.bounds && e.last && r.bounds.some((v: number, i: number) => Math.abs(v - e.last[i]) > 1)) e.moved = true;
+      if (r.bounds) e.last = r.bounds;
       if (r.bounds && r.opacity > 0.02) {
         e.visibleSamples++;
         if (inter(r.bounds, [0, 0, W, H]) > 0) e.everOn = true;
       }
       seen.set(r.id, e);
+      if (r.type === 'text' && r.text) byText.set(r.text, (byText.get(r.text) ?? new Set()).add(r.id));
       if (r.type !== 'text' || !r.bounds || r.opacity < 0.05 || r.tags.includes('decorative')) continue;
+      const list = samples.get(r.id) ?? [];
+      const prev = list[list.length - 1];
+      const tol = Math.max(2, 0.004 * Math.max(W, H));
+      const still = !!prev && prev.rec.bounds.every((v: number, i: number) => Math.abs(v - r.bounds[i]) <= tol);
+      const settled = r.opacity >= 0.95 && (still || frames.length < 3);
+      if (settled && prev && !prev.settled && prev.rec.opacity >= 0.95 && still) prev.settled = true;
+      list.push({ f, rec: r, settled });
+      samples.set(r.id, list);
       texts.push(r);
-      const b = r.bounds as Rect;
-      const t = (f / fps).toFixed(2);
-      const outside = b[0] < -1 || b[1] < -1 || b[0] + b[2] > W + 1 || b[1] + b[3] > H + 1;
-      const key = (k: string) => `${k}:${r.id}`;
-      if (outside && r.opacity > 0.5 && !flagged.has(key('OUT'))) {
-        // ignore text that is clearly mid-entrance (moving in from off-screen) — only flag if it is still outside a bit later
-        flagged.add(key('OUT'));
-        out.push({ severity: 'error', code: 'TEXT_OUT_OF_FRAME', layer: r.name, time: f / fps, message: `Text "${short(r.text)}" extends outside the frame at ${t}s (bounds ${b.map(Math.round).join(',')} in ${W}×${H})`, site: r.site, fix: 'reduce size, wrap with box:, use fit: [w,h], or move it inward' });
-      } else if (!outside && inter(b, safe) < b[2] * b[3] - 1 && r.opacity > 0.5 && !flagged.has(key('SAFE'))) {
-        flagged.add(key('SAFE'));
-        out.push({ severity: 'warning', code: 'TITLE_SAFE', layer: r.name, time: f / fps, message: `Text "${short(r.text)}" crosses the title-safe area (5% margin) at ${t}s`, site: r.site, fix: `keep text within x ${Math.round(safe[0])}–${Math.round(safe[0] + safe[2])}, y ${Math.round(safe[1])}–${Math.round(safe[1] + safe[3])}` });
-      }
-      const minPx = 0.035 * Math.min(W, H);
-      if (r.fontSize && r.fontSize < minPx && r.opacity > 0.5 && !flagged.has(key('SMALL'))) {
-        flagged.add(key('SMALL'));
-        out.push({ severity: 'warning', code: 'TEXT_TOO_SMALL', layer: r.name, message: `"${short(r.text)}" renders at ${Math.round(r.fontSize)}px — under ${Math.round(minPx)}px it's hard to read on phones`, site: r.site, fix: `use size ≥ ${Math.ceil(minPx)} (or ${(minPx / Math.min(W, H) * 1080).toFixed(0)} × c.unit)` });
-      }
-      const prev = best.get(r.id);
-      if (!prev || r.opacity > prev.rec.opacity) best.set(r.id, { frame: f, rec: r });
     }
+    perFrame.push({ f, texts });
+  }
+  const isSettled = (id: number, f: number) => !!samples.get(id)?.find((x) => x.f === f)?.settled;
+  // pass 2: per-layer checks on settled samples only
+  for (const [id, list] of samples) {
+    const st = list.filter((x) => x.settled);
+    const r0 = list[0].rec;
+    const key = (k: string) => `${k}:${id}`;
+    // a layer that never settles (e.g. a constant scroll) is judged on the samples where it is fully visible
+    const judged = st.length ? st : list.filter((x) => x.rec.opacity >= 0.95);
+    for (const { f, rec: r } of judged) {
+      const b = r.bounds as Rect, t = (f / fps).toFixed(2);
+      const outside = b[0] < -1 || b[1] < -1 || b[0] + b[2] > W + 1 || b[1] + b[3] > H + 1;
+      if (outside && !flagged.has(key('OUT'))) {
+        flagged.add(key('OUT'));
+        out.push({ severity: 'error', code: 'TEXT_OUT_OF_FRAME', layer: r.name, time: f / fps, message: `Text "${short(r.text)}" sits outside the frame at ${t}s (bounds ${b.map(Math.round).join(',')} in ${W}×${H})`, site: r.site, fix: 'reduce size, wrap with box:, use fit: [w,h], or move it inward' });
+      } else if (!outside && inter(b, safe) < b[2] * b[3] - 1 && !flagged.has(key('SAFE'))) {
+        flagged.add(key('SAFE'));
+        out.push({ severity: 'warning', code: 'TITLE_SAFE', layer: r.name, time: f / fps, message: `Text "${short(r.text)}" rests across the title-safe area (5% margin) at ${t}s`, site: r.site, fix: `keep text within x ${Math.round(safe[0])}–${Math.round(safe[0] + safe[2])}, y ${Math.round(safe[1])}–${Math.round(safe[1] + safe[3])}` });
+      }
+    }
+    const minPx = W <= H ? 0.035 * W : 0.025 * H; // phone formats vs landscape screens
+    const fs = Math.max(0, ...(judged.length ? judged : list).map((x) => x.rec.fontSize ?? 0));
+    if (fs && fs < minPx && list.some((x) => x.rec.opacity > 0.5)) {
+      out.push({ severity: 'warning', code: 'TEXT_TOO_SMALL', layer: r0.name, message: `"${short(r0.text)}" renders at ${Math.round(fs)}px — under ${Math.round(minPx)}px it's hard to read${W <= H ? ' on phones' : ''}`, site: r0.site, fix: `use size ≥ ${Math.ceil(minPx)} (or ${Math.ceil(minPx / (Math.min(W, H) / 1080))} × c.unit)` });
+    }
+    // contrast is measured in the middle of the longest settled run (what the viewer actually reads)
+    const pool = judged.length ? judged : list;
+    const mid = pool[Math.floor(pool.length / 2)];
+    best.set(id, { frame: mid.f, rec: mid.rec });
+  }
+  for (const { f, texts } of perFrame) {
     for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
       const a = texts[i], b = texts[j];
-      if (a.opacity < 0.3 || b.opacity < 0.3) continue;
-      const ov = inter(a.bounds, b.bounds);
+      if (!isSettled(a.id, f) || !isSettled(b.id, f)) continue;
+      // boxes include line-gap slop: shrink by 12% of height before testing
+      const shrink = (r: Rect): Rect => [r[0], r[1] + r[3] * 0.12, r[2], r[3] * 0.76];
+      const ov = inter(shrink(a.bounds), shrink(b.bounds));
       const k = `OVL:${a.id}:${b.id}`;
       if (ov > 0.12 * Math.min(a.bounds[2] * a.bounds[3], b.bounds[2] * b.bounds[3]) && !flagged.has(k)) {
         flagged.add(k);
@@ -206,13 +237,16 @@ async function renderedChecks(s: Session): Promise<Issue[]> {
     }
   }
   for (const [id, e] of seen) {
-    if (e.visibleSamples > 0 && !e.everOn && !e.tags.includes('offscreen-ok')) out.push({ severity: 'warning', code: 'OFFSCREEN', layer: e.name, message: `Layer "${e.name}" (${e.type}) is never inside the frame`, site: e.site, fix: 'check its position/parent, or remove it' });
+    if (e.visibleSamples > 0 && !e.everOn && !e.moved && !e.tags.includes('offscreen-ok')) out.push({ severity: 'warning', code: 'OFFSCREEN', layer: e.name, message: `Layer "${e.name}" (${e.type}) is never inside the frame`, site: e.site, fix: 'check its position/parent, or remove it' });
   }
   // contrast: render the frame without the text layer and measure the background under it
+  const decorTwins = (t: string) => [...(byText.get(t) ?? [])];
   for (const [id, { frame, rec }] of best) {
     if (!rec.color || rec.opacity < 0.5) continue;
     const scale = 0.25;
-    const px = await s.eval<{ w: number; h: number; data: string }>('pixels', frame, { hide: [id], scale });
+    // hide the layer and any echo/ghost copies of the same text (outline stacks, shadows built from text)
+    const twins = [...best.values()].filter((x) => x.rec.text === rec.text).map((x) => x.rec.id);
+    const px = await s.eval<{ w: number; h: number; data: string }>('pixels', frame, { hide: [...new Set([id, ...twins, ...decorTwins(rec.text)])], scale });
     const buf = Buffer.from(px.data, 'base64');
     const b = rec.bounds as Rect;
     const lums: number[] = [], cols: [number, number, number][] = [];

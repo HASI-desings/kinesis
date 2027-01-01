@@ -1,3 +1,4 @@
+import { contrastRatio, parseColor } from '../src/core/color.ts';
 /**
  * Styles — palettes, font pairings and motion personality by mood.
  *
@@ -239,7 +240,16 @@ export function style(s: StyleLike = 'minimal', o: { inverted?: boolean } = {}):
     const moods = Object.keys(STYLES).join(', ');
     throw Object.assign(new Error(`Unknown style "${s}". Moods: ${moods}`), { code: 'E_STYLE', hint: `use one of: ${moods}` });
   }
-  return o.inverted ? { ...base, palette: base.invert, invert: base.palette } : base;
+  const st = o.inverted ? { ...base, palette: base.invert, invert: base.palette } : base;
+  return { ...st, palette: legibleOnAccent(st.palette) };
+}
+
+/** Text on an accent fill (buttons, pills) must pass 4.5:1: pick the best of the authored ink, white, bg and text. */
+function legibleOnAccent<P extends { accent: string; onAccent: string; bg: string; text: string }>(p: P): P {
+  const cands = [p.onAccent, '#ffffff', p.bg, p.text];
+  const score = (c: string) => contrastRatio(parseColor(c), parseColor(p.accent));
+  if (score(p.onAccent) >= 4.5) return p;
+  return { ...p, onAccent: cands.sort((a, b) => score(b) - score(a))[0] };
 }
 
 /** Display text case per style. */

@@ -60,7 +60,7 @@ export function logoDraw(c: any, o: LogoOptions = {}): PresetResult {
   }
   if (o.tagline) {
     layers.tagline = c.text(o.tagline, label(k, 22 * k.u, {
-      name: 'tagline', position: [k.cx, nameY + size / 2 + 42 * k.u], fit: [k.safeW, 44 * k.u],
+      name: 'tagline', position: [k.cx, nameY + size / 2 + 42 * k.u], fit: [k.safeW, Math.max(44 * k.u, k.minText * 1.25)],
       opacity: key([[k.s(tDraw + 0.2), 0], [k.s(tDraw + 0.8), 1, 'easeOutCubic'], ...out(1)]),
     }));
   }
@@ -105,7 +105,7 @@ export function logoSpring(c: any, o: LogoOptions = {}): PresetResult {
   const layers: Record<string, any> = { mark, name: nameL };
   if (o.tagline) {
     layers.tagline = c.text(o.tagline, label(k, 26 * k.u, {
-      name: 'tagline', anchor: 'left', position: [nameX + 4 * k.u, k.cy + size * 0.62], fit: [estW, 40 * k.u],
+      name: 'tagline', anchor: 'left', position: [nameX + 4 * k.u, k.cy + size * 0.62], fit: [Math.max(estW, k.W * 0.93 - nameX), Math.max(40 * k.u, k.minText * 1.25)],
       opacity: key([[k.s(1.4), 0], [k.s(1.9), 1, 'easeOutCubic'], ...(out as any)]),
     }));
   }

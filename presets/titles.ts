@@ -6,7 +6,7 @@ import { key } from '../src/core/property.ts';
 import { rect } from '../src/core/shapes.ts';
 import { fx } from '../src/core/effects.ts';
 import { reveal, exit as exitAnim } from '../src/core/text.ts';
-import { kit, display, body, label, type BaseOptions, type PresetResult, type Kit } from './_kit.ts';
+import { kit, display, body, label, type BaseOptions, type PresetResult, type Kit, legible } from './_kit.ts';
 
 export interface TitleOptions extends BaseOptions {
   title?: string;
@@ -44,7 +44,7 @@ export function titleCinematic(c: any, o: TitleOptions = {}): PresetResult {
   const fadeOut = k.exit ? [[k.s(tEnd), 1, 'hold'], [k.s(tEnd + tOut), 0, 'easeInOutSine']] : [];
   const group = c.null({ name: 'push', position: [k.cx, k.cy], scale: key([[0, 1], [k.s(tEnd + tOut), 1.06, 'linear']]) });
   const t = c.text(title, display(k, size, {
-    name: 'title', parent: group, position: [0, o.subtitle ? -size * 0.2 : 0], fit: [k.safeW, size * 1.4],
+    name: 'title', parent: group, position: [0, o.subtitle ? -size * 0.2 : 0], fit: [k.safeW * (k.narrow ? 0.9 : 1), size * 1.4],
     tracking: key([[0, size * 0.9], [k.s(2.4), Math.max(size * 0.12, k.track(size)), 'easeOutQuart']]),
     opacity: key([[0, 0], [k.s(1.1), 1, 'easeInOutSine'], ...fadeOut] as any),
     effects: [fx.blur({ radius: key([[0, 30 * k.u], [k.s(1.6), 0, 'easeOutCubic']]) })],
@@ -59,7 +59,7 @@ export function titleCinematic(c: any, o: TitleOptions = {}): PresetResult {
   const layers: Record<string, any> = { push: group, title: t, ruleTop: rule(-size * 0.2 - size * 0.85, 'ruleTop') };
   if (o.subtitle) {
     layers.subtitle = c.text(o.subtitle, label(k, 26 * k.u, {
-      name: 'subtitle', parent: group, position: [0, size * 0.62], tracking: 26 * 0.45 * k.u, fit: [k.safeW, 50 * k.u],
+      name: 'subtitle', parent: group, position: [0, size * 0.62], tracking: 26 * 0.45 * k.u, fit: [k.safeW, Math.max(50 * k.u, k.minText * 1.25)],
       opacity: key([[k.s(1.4), 0], [k.s(2.4), 1, 'easeInOutSine'], ...fadeOut] as any),
     }));
   }
@@ -91,13 +91,13 @@ export function titleEditorial(c: any, o: TitleOptions = {}): PresetResult {
   layers.ruleBottom = rule(k.cy + blockH / 2 + 50 * k.u, 'ruleBottom', 0.1);
   if (o.kicker ?? true) {
     layers.kicker = c.text(o.kicker ?? 'Chapter 02', label(k, 22 * k.u, {
-      name: 'kicker', position: [k.cx, k.cy - blockH / 2 - 110 * k.u], color: k.P.accent,
+      name: 'kicker', position: [k.cx, k.cy - blockH / 2 - 110 * k.u], color: legible(k, k.P.accent),
       opacity: key([[k.s(0.6), 0], [k.s(1.2), 1, 'easeOutCubic'], ...fadeOut] as any),
     }));
   }
   if (o.subtitle ?? true) {
     layers.subtitle = c.text(o.subtitle ?? 'Notes from a year of slow building', body(k, 34 * k.u, {
-      name: 'subtitle', position: [k.cx, k.cy + blockH / 2 + 110 * k.u], font: k.fonts.display, italic: true, weight: 400, color: k.P.muted, fit: [k.safeW, 60 * k.u],
+      name: 'subtitle', position: [k.cx, k.cy + blockH / 2 + 110 * k.u], font: k.fonts.display, italic: true, weight: 400, color: k.P.muted, fit: [k.safeW, Math.max(60 * k.u, k.minText * 1.25)],
       animators: [reveal({ by: 'word', start: k.s(0.9), each: k.s(0.05), duration: k.s(0.8), ease: k.enter, from: { opacity: 0, y: 10 * k.u } })],
       opacity: key([[0, 1], ...fadeOut] as any),
     }));
@@ -158,6 +158,8 @@ export function titleStack(c: any, o: TitleOptions & { highlight?: number } = {}
   const tEnd = tIn + hold;
   // a small rotational jolt on each landing, via a parent null
   const shake = c.null({ name: 'shake', position: [k.cx, k.cy], rotation: key(words.flatMap((_, i) => [[k.s(0.1 + i * each + 0.12), 0], [k.s(0.1 + i * each + 0.16), i % 2 ? -1.2 : 1.2], [k.s(0.1 + i * each + 0.3), 0, 'easeOutCubic']]) as any) });
+  // slow push during the hold so the frame never freezes
+  shake.props.scale = key([[k.s(tIn), 1], [k.s(tEnd), 1.035, 'linear']]);
   const layers: Record<string, any> = { shake };
   words.forEach((w, i) => {
     const st = 0.1 + i * each;
@@ -185,14 +187,14 @@ export function titleOutline(c: any, o: TitleOptions = {}): PresetResult {
   const out = k.exit ? [[k.s(tEnd), 1, 'hold'], [k.s(tEnd + 0.01), 0, 'hold']] : [];
   [-1, 0, 1].forEach((r, i) => {
     layers[`echo${i}`] = c.text(title, display(k, size, {
-      name: r === 0 ? 'title' : `echo${i}`, position: [k.cx, k.cy + r * lh], fit: [k.safeW, size * 1.2],
-      color: 'rgba(0,0,0,0)', stroke: k.P.text, strokeWidth: 2.5 * k.u, tags: r === 0 ? [] : ['decorative'],
+      name: r === 0 ? 'outline' : `echo${i}`, position: [k.cx, k.cy + r * lh], fit: [k.safeW, size * 1.2],
+      color: 'rgba(0,0,0,0)', stroke: k.P.text, strokeWidth: 2.5 * k.u, tags: ['decorative'],
       y: key([[k.s(0.1 * i), k.cy + r * lh + (r === 0 ? 0 : -r * lh)], [k.s(0.1 * i + 0.8), k.cy + r * lh, 'expoOut']]),
       opacity: key([[k.s(0.1 * i), 0], [k.s(0.1 * i + 0.2), r === 0 ? 1 : 0.5], ...(k.exit ? [[k.s(tEnd), r === 0 ? 1 : 0.5, 'hold'], [k.s(tEnd + 0.01), 0, 'hold']] : [])] as any),
     }));
   });
   layers.fill = c.text(title, display(k, size, {
-    name: 'fill', position: [k.cx, k.cy], fit: [k.safeW, size * 1.2], color: k.P.accent,
+    name: 'title', position: [k.cx, k.cy], fit: [k.safeW, size * 1.2], color: k.P.accent,
     effects: [fx.linearWipe({ completion: key([[k.s(0.7), 1], [k.s(1.5), 0, 'easeInOutQuart']]), angle: 90, feather: 0 })],
     opacity: key([[0, 1], ...out] as any),
   }));

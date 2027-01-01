@@ -358,6 +358,23 @@ function doLayout(text: string, c: any, size: number): TextLayout {
   return { glyphs, lines: outLines, width: blockW, height: lines.length * lh, size, ascent, descent, font, lineHeight: lh };
 }
 
+const glyphCache = new Map<string, [number, number, number, number]>();
+/** [left, right, ascent, descent] of a glyph drawn centre-aligned on the baseline. */
+function glyphBox(font: string, ch: string): [number, number, number, number] {
+  const k = font + '|' + ch;
+  let b = glyphCache.get(k);
+  if (!b) {
+    const ctx = mctx();
+    ctx.font = font;
+    ctx.textAlign = 'center';
+    const m = ctx.measureText(ch);
+    b = [m.actualBoundingBoxLeft, m.actualBoundingBoxRight, m.actualBoundingBoxAscent, m.actualBoundingBoxDescent];
+    if (glyphCache.size > 20000) glyphCache.clear();
+    glyphCache.set(k, b);
+  }
+  return b;
+}
+
 export function rasterText(c: any, s: number): Raster {
   const L = layoutText(c);
   const size = L.size;
@@ -398,8 +415,17 @@ export function rasterText(c: any, s: number): Raster {
       angle = pt.angle;
     }
     placed.push({ g, st, cx, cy, angle });
-    const r = Math.max(g.w, size) * 0.75 * st.scale + st.blur * 2.5 + (c.strokeWidth ?? 0);
-    ink = unionRect(ink, [cx - r, cy - L.ascent * st.scale - st.blur * 2.5 - 2, 2 * r, (L.ascent + L.descent) * st.scale + st.blur * 5 + 4]);
+    // tight ink: the glyph's real outline box (centre-aligned, as drawn), scaled about its optical centre
+    const gb = glyphBox(L.font, st.char);
+    const pad = st.blur * 2.5 + (c.strokeWidth ?? 0) / 2 + 1;
+    const oy = -L.ascent * 0.35, sc = st.scale;
+    let bx: Rect = [cx - gb[0] * sc, cy + oy + (-gb[2] - oy) * sc, (gb[0] + gb[1]) * sc, (gb[2] + gb[3]) * sc];
+    if (angle || st.rotation || st.skew) {
+      // rotated / skewed glyphs: use the circumscribed square of the box (conservative but bounded)
+      const ccx = bx[0] + bx[2] / 2, ccy = bx[1] + bx[3] / 2, rr = Math.hypot(bx[2], bx[3]) / 2;
+      bx = [ccx - rr, ccy - rr, 2 * rr, 2 * rr];
+    }
+    ink = unionRect(ink, [bx[0] - pad, bx[1] - pad, bx[2] + 2 * pad, bx[3] + 2 * pad]);
   }
   const shadowPad = c.shadow ? c.shadow.blur * 2 + Math.hypot(...(c.shadow.offset ?? [0, 0])) : 0;
   const area = padRect(onPath && ink ? ink : unionRect(ink, box), 4 + shadowPad);

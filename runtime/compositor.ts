@@ -12,6 +12,7 @@ import { GL, VS_QUAD, type Tex } from './gl.ts';
 import { Effects, effectPadding, GENERATOR_FX, isTimeDependent } from './effects.ts';
 import { rasterSolid, rasterShape, rasterText, rasterImage, rasterParticles, rasterMasks, type Raster, type Rect, type Assets } from './raster.ts';
 import * as M from '../src/core/matrix.ts';
+import { pathBounds, parseSvgPath, isPath } from '../src/core/path.ts';
 import type { Comp, RenderTree, EvalLayer } from '../src/core/comp.ts';
 import { BLEND_MODES } from '../src/core/comp.ts';
 import { parseColor } from '../src/core/color.ts';
@@ -404,7 +405,7 @@ export class Compositor {
         owned = true;
       }
     }
-    const res: SourceResult = { tex, rect, contentBox: raster.contentBox, ink: raster.ink, s, meta: raster.meta };
+    const res: SourceResult = { tex, rect, contentBox: raster.contentBox, ink: maskedInk(raster.ink, l, raster.contentBox), s, meta: raster.meta };
     if (pendingProcKey && owned) {
       // keep the processed texture: detach it from the pool and hand ownership to the cache
       tex.pooled = false;
@@ -550,6 +551,25 @@ in vec2 a_pos; out vec2 v_uv; void main(){ v_uv = vec2(a_pos.x, 1.0 - a_pos.y); 
 }
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
+
+/** Visible ink after additive masks: what the viewer can actually see (used by inspect/lint). */
+function maskedInk(ink: Rect, l: EvalLayer, cb: Rect): Rect {
+  const ms = l.masks;
+  if (!ms.length || ms.some((m) => m.inverted || (m.mode && m.mode !== 'add'))) return ink;
+  const o = resolveAnchor(l.transform.anchor, cb);
+  let u: Rect | null = null;
+  for (const m of ms) {
+    if ((m.opacity ?? 1) <= 0.02) continue;
+    const b = pathBounds(isPath(m.path) ? m.path : parseSvgPath(String(m.path)));
+    const e = Math.max(0, m.expansion ?? 0) + (m.feather ?? 0) / 2;
+    const r: Rect = [b.x + o[0] - e, b.y + o[1] - e, b.w + 2 * e, b.h + 2 * e];
+    u = u ? [Math.min(u[0], r[0]), Math.min(u[1], r[1]), Math.max(u[0] + u[2], r[0] + r[2]) - Math.min(u[0], r[0]), Math.max(u[1] + u[3], r[1] + r[3]) - Math.min(u[1], r[1])] : r;
+  }
+  if (!u) return [0, 0, 0, 0];
+  const x0 = Math.max(ink[0], u[0]), y0 = Math.max(ink[1], u[1]);
+  const x1 = Math.min(ink[0] + ink[2], u[0] + u[2]), y1 = Math.min(ink[1] + ink[3], u[1] + u[3]);
+  return x1 > x0 && y1 > y0 ? [x0, y0, x1 - x0, y1 - y0] : [0, 0, 0, 0];
+}
 
 interface SourceResult {
   tex: Tex | null;

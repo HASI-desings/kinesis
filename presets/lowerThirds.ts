@@ -2,11 +2,12 @@
  * Lower thirds — name + title supers. Placed in the title-safe lower-left (16:9) or above the
  * platform UI zone (9:16). Each takes `name`, `title`, optional `side: 'left' | 'right'`.
  */
+import { mixColor, toHex } from '../src/core/color.ts';
 import { key } from '../src/core/property.ts';
 import { rect, ellipse } from '../src/core/shapes.ts';
 import { fx } from '../src/core/effects.ts';
 import { reveal } from '../src/core/text.ts';
-import { kit, display, body, label, type BaseOptions, type PresetResult, type Kit } from './_kit.ts';
+import { kit, display, body, label, type BaseOptions, type PresetResult, type Kit, legible } from './_kit.ts';
 
 export interface LowerThirdOptions extends BaseOptions {
   name?: string;
@@ -35,8 +36,8 @@ export function lowerThirdBar(c: any, o: LowerThirdOptions = {}): PresetResult {
   const side = o.side ?? 'left';
   const { x, y, dir } = placement(k, side);
   const name = o.name ?? 'Amara Okafor', title = o.title ?? 'Head of Product, Northwind';
-  const ns = 58 * k.u, ts = 30 * k.u;
-  const w = o.width ?? Math.min(k.safeW * 0.8, Math.max(est(name, ns, 0.55), est(title, ts, 0.52)) + 40 * k.u);
+  const ns = 58 * k.u, ts = Math.max(30 * k.u, k.minText);
+  const w = o.width ?? Math.min(k.safeW * (k.portrait ? 1 : 0.8), Math.max(est(name, ns, 0.55), est(title, ts, 0.52)) + 40 * k.u);
   const barH = ns * 0.9 + ts * 1.5 + 20 * k.u;
   const hold = k.readTime(`${name} ${title}`, 2.2);
   const tIn = 0.9, tEnd = tIn + hold, tOut = 0.6;
@@ -57,7 +58,7 @@ export function lowerThirdBar(c: any, o: LowerThirdOptions = {}): PresetResult {
     opacity: key([[0, 1], ...outO] as any),
   }));
   const titleL = c.text(title, body(k, ts, {
-    name: 'title', anchor, align: side, position: [tx, y + ns * 0.5 + ts * 0.9], color: k.P.muted, fit: [w, ts * 1.4],
+    name: 'title', anchor, align: side, position: [tx, y + ns * 0.5 + ts * 0.9], color: k.P.muted, fit: [w, Math.max(ts * 1.4, k.minText * 1.25)],
     animators: [slide(0.4, w + 60 * k.u)],
     masks: [{ path: side === 'left' ? box(0, w + 80 * k.u, ts * 2) : box(-(w + 80 * k.u), w + 80 * k.u, ts * 2) }],
     opacity: key([[0, 1], ...outO] as any),
@@ -71,8 +72,8 @@ export function lowerThirdLine(c: any, o: LowerThirdOptions = {}): PresetResult 
   const side = o.side ?? 'left';
   const { x, y, dir } = placement(k, side);
   const name = o.name ?? 'Julien Moreau', title = o.title ?? 'Architect — Atelier Nord';
-  const ns = 64 * k.u, ts = 22 * k.u;
-  const w = o.width ?? Math.min(k.safeW * 0.8, Math.max(est(name, ns, 0.5), est(title, ts, 0.75)) + 30 * k.u);
+  const ns = 64 * k.u, ts = Math.max(22 * k.u, k.minText);
+  const w = o.width ?? Math.min(k.safeW * (k.portrait ? 1 : 0.8), Math.max(est(name, ns, 0.5), est(title, ts, 0.75)) + 30 * k.u);
   const hold = k.readTime(`${name} ${title}`, 2.2);
   const tEnd = 1.0 + hold;
   const anchor = side === 'left' ? 'left' : 'right';
@@ -106,8 +107,8 @@ export function lowerThirdGlass(c: any, o: LowerThirdOptions = {}): PresetResult
   const side = o.side ?? 'left';
   const { x, y, dir } = placement(k, side);
   const name = o.name ?? 'Sofia Lindqvist', title = o.title ?? 'Founder · Nordlys Studio';
-  const ns = 40 * k.u, ts = 26 * k.u, av = 84 * k.u, pad = 24 * k.u;
-  const tw = o.width ?? Math.min(k.safeW * 0.7, Math.max(est(name, ns, 0.56), est(title, ts, 0.52)));
+  const ns = 40 * k.u, ts = Math.max(26 * k.u, k.minText), av = 84 * k.u, pad = 24 * k.u;
+  const tw = o.width ?? Math.min(k.safeW * (k.portrait ? 0.82 : 0.7), Math.max(est(name, ns, 0.56), est(title, ts, 0.52)));
   const cw = pad + av + pad * 0.9 + tw + pad * 1.4, ch = av + pad * 2;
   const hold = k.readTime(`${name} ${title}`, 2.2);
   const tEnd = 0.9 + hold;
@@ -127,7 +128,7 @@ export function lowerThirdGlass(c: any, o: LowerThirdOptions = {}): PresetResult
     shapes: [ellipse({ size: [av, av], fill: k.P.accent })],
     scale: key([[k.s(0.15), 0], [k.s(0.75), 1, { stiffness: 260, damping: 15 }]]),
   });
-  const ini = c.text(initials, { parent: card, name: 'initials', font: k.fonts.display, weight: 700, size: av * 0.36, color: k.P.onAccent, position: [avX, 0], opacity: fade,
+  const ini = c.text(initials, { parent: card, name: 'initials', tags: ['decorative'], font: k.fonts.display, weight: 700, size: av * 0.36, color: k.P.onAccent, position: [avX, 0], opacity: fade,
     scale: key([[k.s(0.2), 0], [k.s(0.8), 1, { stiffness: 260, damping: 15 }]]) });
   const tx = avX + av / 2 + pad * 0.9;
   const nameL = c.text(name, display(k, ns, {
@@ -136,7 +137,7 @@ export function lowerThirdGlass(c: any, o: LowerThirdOptions = {}): PresetResult
     opacity: fade,
   }));
   const titleL = c.text(title, body(k, ts, {
-    parent: card, name: 'title', anchor: 'left', position: [tx, ts * 0.78], fit: [tw, ts * 1.3],
+    parent: card, name: 'title', anchor: 'left', position: [tx, ts * 0.78], color: legible(k, k.P.muted, toHex(mixColor(k.P.surface, '#ffffff', 0.18)), 4.8), // translucent card: assume a bright page behind it fit: [tw, Math.max(ts * 1.3, k.minText * 1.25)],
     animators: [reveal({ by: 'line', start: k.s(0.45), duration: k.s(0.6), ease: 'expoOut', from: { opacity: 0, x: -16 * k.u } })],
     opacity: fade,
   }));
@@ -149,7 +150,7 @@ export function lowerThirdTag(c: any, o: LowerThirdOptions = {}): PresetResult {
   const side = o.side ?? 'left';
   const { x, y, dir } = placement(k, side);
   const name = o.name ?? 'KAI NAKAMURA', title = o.title ?? 'Creative Director, DROP/23';
-  const ns = 64 * k.u, ts = 28 * k.u, px = 22 * k.u;
+  const ns = 64 * k.u, ts = Math.max(28 * k.u, k.minText), px = 22 * k.u;
   const nw = (o.width ?? est(k.cap(name), ns, 0.47)) + px * 2, tw = est(title, ts, 0.56) + px * 2;
   const nh = ns * 1.25, th = ts * 1.8;
   const hold = k.readTime(`${name} ${title}`, 2.2);
@@ -170,6 +171,6 @@ export function lowerThirdTag(c: any, o: LowerThirdOptions = {}): PresetResult {
     animators: [reveal({ by: 'char', start: k.s(start), each: k.s(0.02), duration: k.s(0.3), ease: 'expoOut', from: { x: -dir * 20 * k.u, opacity: 0 } })],
   });
   const nameL = txt(k.cap(name), display(k, ns, { name: 'name', color: k.P.onAccent, fit: [nw - px * 2, ns * 1.2] }), 0.2, nameY);
-  const titleL = txt(title, body(k, ts, { name: 'title', color: k.P.bg, weight: 600, fit: [tw - px * 2, ts * 1.3] }), 0.35, titleY);
+  const titleL = txt(title, body(k, ts, { name: 'title', color: k.P.bg, weight: 600, fit: [tw - px * 2, Math.max(ts * 1.3, k.minText * 1.25)] }), 0.35, titleY);
   return { duration: c.t(k.s(tEnd + (k.exit ? 0.6 : 0))), layers: { nameBlock: b1, titleBlock: b2, name: nameL, title: titleL } };
 }

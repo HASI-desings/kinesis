@@ -43,7 +43,7 @@ function frame(k: Kit, o: ChartBase, fadeOut: any[]) {
       tracking: 0, case: 'none', opacity: key([[0, 0], [k.s(0.5), 1, 'easeOutCubic'], ...fadeOut] as any), y: key([[0, top + 16 * k.u], [k.s(0.7), top, k.enter]]) }));
   }
   if (o.subtitle) {
-    layers.subtitle = k.c.text(o.subtitle, body(k, 28 * k.u, { name: 'chartSubtitle', anchor: 'left', position: [padX, top + 58 * k.u], fit: [k.W - padX * 2, 40 * k.u],
+    layers.subtitle = k.c.text(o.subtitle, body(k, 28 * k.u, { name: 'chartSubtitle', anchor: 'left', position: [padX, top + 58 * k.u], fit: [k.W - padX * 2, Math.max(40 * k.u, k.minText * 1.25)],
       opacity: key([[k.s(0.15), 0], [k.s(0.65), 1, 'easeOutCubic'], ...fadeOut] as any) }));
   }
   const plotTop = top + (o.subtitle ? 140 : o.title ? 100 : 0) * k.u;
@@ -97,11 +97,11 @@ export function barChart(c: any, o: ChartBase & { data?: Datum[]; highlight?: nu
       opacity: key([[0, 1], ...fadeOut] as any),
     });
     layers[`value${i}`] = c.text(counting(k, o, d.value, t0 / (o.speed ?? 1), t1 / (o.speed ?? 1)), {
-      name: `value ${d.label}`, font: k.fonts.text, weight: 600, size: 30 * k.u, color: k.P.text, features: ['tnum'],
+      name: `value ${d.label}`, font: k.fonts.text, weight: 600, size: Math.max(30 * k.u, k.minText), color: k.P.text, features: ['tnum'],
       position: key([[k.s(t0), [cx, f.y1 - 28 * k.u]], [k.s(t1), [cx, f.y1 - h - 30 * k.u], 'expoOut']]),
       opacity: key([[k.s(t0), 0], [k.s(t0 + 0.3), hl ? 1 : 0.7], ...(k.exit ? [[k.s(tEnd), hl ? 1 : 0.7, 'hold'], [k.s(tEnd + 0.5), 0, k.exitEase]] : [])] as any),
     });
-    layers[`label${i}`] = c.text(d.label, body(k, 24 * k.u, { name: `label ${d.label}`, position: [cx, f.y1 + 36 * k.u], fit: [slot * 0.95, 40 * k.u],
+    layers[`label${i}`] = c.text(d.label, body(k, 24 * k.u, { name: `label ${d.label}`, position: [cx, f.y1 + 36 * k.u], fit: [slot * 0.95, Math.max(40 * k.u, k.minText * 1.25)],
       opacity: key([[k.s(t0), 0], [k.s(t0 + 0.4), 1, 'easeOutCubic'], ...fadeOut] as any) }));
   });
   return { duration: c.t(k.s(tEnd + (k.exit ? 0.5 : 0))), layers };
@@ -154,10 +154,10 @@ export function lineChart(c: any, o: ChartBase & { labels?: string[]; series?: {
       opacity: key([[k.s(t0), 0], [k.s(t0 + 0.1), 1], ...fadeOut] as any) });
     const last = s.values[n - 1];
     const ly = f.y1 + Y(last);
-    layers[`end${si}`] = c.text(s.name, body(k, 24 * k.u, { name: `end ${s.name}`, anchor: 'left', position: [f.x1 + 24 * k.u, ly - 16 * k.u], color: k.P.muted, fit: [170 * k.u, 30 * k.u],
+    layers[`end${si}`] = c.text(s.name, body(k, 24 * k.u, { name: `end ${s.name}`, anchor: 'left', position: [f.x1 + 24 * k.u, ly - 16 * k.u], color: k.P.muted, fit: [(k.narrow ? 200 : 170) * k.u, Math.max(30 * k.u, k.minText * 1.25)],
       opacity: key([[k.s(t1 - 0.2), 0], [k.s(t1 + 0.3), 1, 'easeOutCubic'], ...fadeOut] as any) }));
     layers[`endValue${si}`] = c.text(counting(k, o, last, t0 / (o.speed ?? 1), t1 / (o.speed ?? 1), 'easeInOutCubic'), {
-      name: `endValue ${s.name}`, font: k.fonts.text, weight: 700, size: 34 * k.u, color: k.P.text, features: ['tnum'], anchor: 'left', position: [f.x1 + 24 * k.u, ly + 18 * k.u],
+      name: `endValue ${s.name}`, font: k.fonts.text, weight: 700, size: Math.max(34 * k.u, k.minText), color: k.P.text, features: ['tnum'], anchor: 'left', position: [f.x1 + 24 * k.u, ly + 18 * k.u],
       opacity: key([[k.s(t1 - 0.2), 0], [k.s(t1 + 0.3), 1, 'easeOutCubic'], ...fadeOut] as any) });
   });
   return { duration: c.t(k.s(tEnd + (k.exit ? 0.5 : 0))), layers };
@@ -172,9 +172,17 @@ export function donutChart(c: any, o: ChartBase & { data?: Datum[]; centerLabel?
   const tIn = 0.5 + data.length * 0.3 + 0.8, tEnd = tIn + hold;
   const fadeOut = k.exit ? [[k.s(tEnd), 1, 'hold'], [k.s(tEnd + 0.5), 0, k.exitEase]] : [];
   const f = frame(k, { title: 'Sessions by device', subtitle: 'Share of 1.2M sessions — sample data', ...o }, fadeOut);
-  const R = Math.min((f.y1 - f.y0) * 0.46, (k.portrait ? 360 : 300) * k.u);
+  // layout by aspect: tall (9:16) stacks the legend under the ring; everything else sits side by side
+  const stacked = k.W / k.H < 0.7;
+  const fsz = Math.max(30 * k.u, k.minText), rowH = fsz * 1.9;
+  const est = (t: string) => [...t].length * fsz * 0.56;
+  const labW = Math.max(...data.map((d) => est(d.label))), pctW = fsz * 2.4;
+  const legendW = 30 * k.u + labW + 28 * k.u + pctW;
+  const R = stacked
+    ? Math.min((k.W * 0.86) / 2, (f.y1 - f.y0 - 100 * k.u - data.length * rowH) / 2, 360 * k.u)
+    : Math.min((f.y1 - f.y0) * 0.46, 300 * k.u, (f.x1 - f.x0 - legendW - 110 * k.u) / 2);
   const sw = R * 0.34;
-  const ccx = k.portrait ? k.cx : f.x0 + R + 40 * k.u, ccy = k.portrait ? f.y0 + R + 30 * k.u : (f.y0 + f.y1) / 2;
+  const ccx = stacked ? k.cx : f.x0 + R + 20 * k.u, ccy = stacked ? f.y0 + R + 30 * k.u : (f.y0 + f.y1) / 2;
   const layers: Record<string, any> = { ...f.layers };
   const gap = (3 * k.u) / (2 * Math.PI * R); // surface gap as a fraction of the circumference
   let acc = 0;
@@ -186,21 +194,26 @@ export function donutChart(c: any, o: ChartBase & { data?: Datum[]; centerLabel?
     segs.push(ellipse({ size: [R * 2 - sw, R * 2 - sw], fill: null, stroke: k.P.series[i % k.P.series.length], strokeWidth: sw, lineCap: 'butt',
       trim: { start: a0 + gap, end: key([[k.s(t0), a0 + gap], [k.s(t1), a1 - gap, 'easeInOutCubic']]) } }));
     // legend row
-    const lx = k.portrait ? k.W * 0.12 : ccx + R + 120 * k.u;
-    const ly = k.portrait ? ccy + R + 90 * k.u + i * 64 * k.u : ccy - ((data.length - 1) * 74 * k.u) / 2 + i * 74 * k.u;
+    const lx = stacked ? k.W * 0.12 : Math.min(ccx + R + 110 * k.u, f.x1 - legendW);
+    const ly = stacked ? ccy + R + 80 * k.u + i * rowH : ccy - ((data.length - 1) * rowH) / 2 + i * rowH;
     layers[`sw${i}`] = c.shape({ name: `swatch ${d.label}`, position: [lx, ly], tags: ['decorative'], shapes: [rect({ size: [22 * k.u, 22 * k.u], radius: 5 * k.u, fill: k.P.series[i % k.P.series.length] })],
       scale: key([[k.s(t0), 0], [k.s(t0 + 0.4), 1, 'backOut']]), opacity: key([[0, 1], ...fadeOut] as any) });
-    layers[`lg${i}`] = c.text(d.label, body(k, 30 * k.u, { name: `legend ${d.label}`, anchor: 'left', position: [lx + 30 * k.u, ly], color: k.P.text,
+    layers[`lg${i}`] = c.text(d.label, body(k, fsz, { name: `legend ${d.label}`, anchor: 'left', position: [lx + 30 * k.u, ly], color: k.P.text,
       opacity: key([[k.s(t0), 0], [k.s(t0 + 0.4), 1, 'easeOutCubic'], ...fadeOut] as any) }));
     layers[`pc${i}`] = c.text(counting(k, { ...o, suffix: '%', prefix: '' }, (d.value / total) * 100, t0 / (o.speed ?? 1), t1 / (o.speed ?? 1)), {
-      name: `pct ${d.label}`, font: k.fonts.text, weight: 600, size: 30 * k.u, color: k.P.muted, features: ['tnum'], anchor: 'right', position: [lx + (k.portrait ? k.W * 0.76 : 420 * k.u), ly],
+      name: `pct ${d.label}`, font: k.fonts.text, weight: 600, size: fsz, color: k.P.muted, features: ['tnum'], anchor: 'right', position: [stacked ? k.W * 0.88 : lx + legendW, ly],
       opacity: key([[k.s(t0), 0], [k.s(t0 + 0.4), 1, 'easeOutCubic'], ...fadeOut] as any) });
   });
   layers.donut = c.shape({ name: 'donut', position: [ccx, ccy], rotation: key([[0, -110], [k.s(tIn), -90, 'expoOut']]), shapes: segs, tags: ['decorative'],
     opacity: key([[0, 1], ...fadeOut] as any) });
   layers.total = c.text(counting(k, o, total, 0.5 / (o.speed ?? 1), tIn / (o.speed ?? 1)), display(k, R * 0.42, { name: 'total', position: [ccx, ccy - R * 0.08], features: ['tnum'], tracking: 0, case: 'none',
     opacity: key([[k.s(0.4), 0], [k.s(0.8), 1], ...fadeOut] as any) }));
-  layers.totalLabel = c.text(o.centerLabel ?? 'total', label(k, R * 0.09, { name: 'totalLabel', position: [ccx, ccy + R * 0.22], opacity: key([[k.s(0.6), 0], [k.s(1.0), 1], ...fadeOut] as any) }));
+  // centre label only when the hole can hold it legibly (hole width ≈ 2R − 2sw); otherwise it joins the legend title
+  const cl = k.cap(o.centerLabel ?? 'total');
+  const clSize = Math.min(Math.max(R * 0.1, k.minText), ((2 * R - 2 * sw) * 0.8) / Math.max(1, [...cl].length * 0.78));
+  if (clSize >= k.minText * 0.9) {
+    layers.totalLabel = c.text(cl, label(k, clSize, { name: 'totalLabel', position: [ccx, ccy + R * 0.24], fit: [(2 * R - 2 * sw) * 0.85, clSize * 1.3], opacity: key([[k.s(0.6), 0], [k.s(1.0), 1], ...fadeOut] as any) }));
+  }
   return { duration: c.t(k.s(tEnd + (k.exit ? 0.5 : 0))), layers };
 }
 
@@ -219,7 +232,7 @@ export function counter(c: any, o: ChartBase & { value?: number; label?: string;
     opacity: key([[0, 0], [k.s(0.4), 1, 'easeOutCubic'], ...fadeOut] as any),
     scale: key([[0, 0.94], [k.s(0.3 + tCount), 1, 'expoOut']]),
   }));
-  const l = c.text(lbl, body(k, 40 * k.u, { name: 'label', position: [k.cx, k.cy + size * 0.5], fit: [k.safeW, 60 * k.u],
+  const l = c.text(lbl, body(k, 40 * k.u, { name: 'label', position: [k.cx, k.cy + size * 0.5], fit: [k.safeW, Math.max(60 * k.u, k.minText * 1.25)],
     opacity: key([[k.s(0.6), 0], [k.s(1.1), 1, 'easeOutCubic'], ...fadeOut] as any) }));
   const layers: Record<string, any> = { number: num, label: l };
   if (o.delta ?? true) {
