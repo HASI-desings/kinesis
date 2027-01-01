@@ -80,3 +80,14 @@ describe('sequence', () => {
     expect(() => comp({ duration: '1s' }, (c) => { c.sequence([{ image: 'a.png', duration: 10, transition: 'wobble' as any }, { image: 'b.png', duration: 10 }]); })).toThrow(/Unknown transition/);
   });
 });
+
+describe('transcript → captions', async () => {
+  const { wordsToCues, toSrt, toVtt } = await import('../../node/transcribe.ts');
+  it('groups words on punctuation and pauses, round-trips SRT/VTT', () => {
+    const w = [['Hello', 0, 0.3], ['world.', 0.35, 0.7], ['This', 1.5, 1.7], ['is', 1.72, 1.8], ['fine', 1.82, 2.1]].map(([text, start, end]) => ({ text: text as string, start: start as number, end: end as number }));
+    const cues = wordsToCues(w);
+    expect(cues.map((c) => c.text)).toEqual(['Hello world.', 'This is fine']);
+    expect(parseSubtitles(toSrt(cues))).toEqual(cues);
+    expect(parseSubtitles(toVtt(cues))).toEqual(cues);
+  });
+});

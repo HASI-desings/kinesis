@@ -23,6 +23,7 @@ Make:
           .mp4 (H.264) · .mov (ProRes 4444 + alpha) · .webm (VP9 + alpha) · .gif · dir/ or %05d.png (PNG sequence)
   preview <scene> [--port 5173]                             live player with scrubber + hot reload
   new     <name> [--preset title-card] [--style luxury]     scaffold a scene file
+  transcribe <audio|video> [--out subs.srt|.vtt|.json] [--words 3] [--language en]   auto captions (Whisper)
 
 Library:
   presets [--json]          list presets          styles [--json]   list palettes + font pairings
@@ -148,6 +149,12 @@ export async function main(argv = process.argv.slice(2)) {
         const { listStyles } = await import('../styles/index.ts');
         const p = listStyles();
         print(p.map((x) => `${x.name.padEnd(14)} ${x.mood.padEnd(40)} ${x.fonts.display} / ${x.fonts.text}`).join('\n'), p);
+        return;
+      }
+      case 'transcribe': {
+        const { transcribe } = await import('./transcribe.ts');
+        const r = await transcribe(need(), { out: flags.out, model: flags.model, language: flags.language, words: flags.words ? Number(flags.words) : undefined, engine: flags.engine });
+        print(`✓ ${r.out}  (${r.cues} captions via ${r.engine})\n  use: c.captions(parseSubtitles(subs), { words: 3 })  — import subs from './${r.out.split('/').pop()}'`, r);
         return;
       }
       case 'mcp': {

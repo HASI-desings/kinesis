@@ -1,12 +1,7 @@
 import { comp, fx, speedRamp, parseSubtitles } from 'kinesis';
+import SRT from './assets/subs.srt';
 
-const SRT = `1
-00:00:00,300 --> 00:00:01,800
-every frame is a function
 
-2
-00:00:02,000 --> 00:00:03,600
-cut on the beat, ramp the speed`;
 
 // Editing timeline: clip sequence with transitions, speed ramp, beat shake, captions, sound mix + ducking.
 export default comp({ width: 1280, height: 720, fps: 30, duration: '5.1s', background: '#000' }, (c) => {

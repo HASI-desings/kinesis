@@ -15,6 +15,9 @@ import type { Comp } from '../src/core/comp.ts';
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const CACHE = join(ROOT, '.kinesis-cache');
 
+/** subtitle and LUT files import as strings: import subs from './talk.srt' */
+const TEXT_LOADERS = { '.srt': 'text', '.vtt': 'text', '.cube': 'text', '.txt': 'text' } as const;
+
 const alias = {
   kinesis: join(ROOT, 'src/index.ts'),
   'kinesis/presets': join(ROOT, 'presets/index.ts'),
@@ -44,7 +47,7 @@ export async function loadSceneNode(file: string): Promise<{ comp: Comp; file: s
   try {
     const r = await build({
       entryPoints: [abs], bundle: true, platform: 'node', format: 'esm', write: false, sourcemap: 'inline', outfile: out,
-      alias, logLevel: 'silent', target: 'node20', packages: 'bundle',
+      alias, logLevel: 'silent', target: 'node20', packages: 'bundle', loader: TEXT_LOADERS,
     });
     code = r.outputFiles[0].text;
   } catch (e) {
@@ -81,7 +84,7 @@ export async function bundleBrowser(file: string): Promise<string> {
   try {
     const r = await build({
       stdin: { contents: entry, resolveDir: dirname(abs), sourcefile: 'kinesis-entry.ts', loader: 'ts' },
-      bundle: true, platform: 'browser', format: 'iife', write: false, sourcemap: 'inline', alias, logLevel: 'silent', target: 'chrome120',
+      bundle: true, platform: 'browser', format: 'iife', write: false, sourcemap: 'inline', alias, logLevel: 'silent', target: 'chrome120', loader: TEXT_LOADERS,
     });
     return r.outputFiles[0].text;
   } catch (e) {
